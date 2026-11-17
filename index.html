@@ -65,7 +65,7 @@
   <input id="objPos" value="-2.085, 0.93, 3.27, 0.887, 180">
   <label>센서 값 → 움직임</label>
   <select id="mapMode">
-    <option value="rotate">회전 — beta 를 0~90° 로 잘라 y축 회전 (문·뚜껑)</option>
+    <option value="rotate">여닫이 회전 — 보정된 수직축 각도(windowAngle), y축 1:1 회전</option>
     <option value="slide">이동 — beta 를 0~0.5 m 로 바꿔 x축 이동 (서랍)</option>
     <option value="tilt">기울기 — beta·gamma 그대로 x·z축 회전 (샌드백·의자)</option>
   </select>
@@ -81,6 +81,7 @@
   <div class="row"><span class="k"><span class="dot" id="dot"></span>상태</span><span class="v" id="connState">대기 중</span></div>
   <div class="row"><span class="k">받은 메시지</span><span class="v" id="count">0</span></div>
   <div class="row"><span class="k">지연(latency)</span><span class="v" id="latency">– ms</span></div>
+  <div class="row"><span class="k">창문 각도</span><span class="v" id="windowAngle">0.0°</span></div>
   <div id="payload">아직 받은 값이 없습니다.</div>
 </div>
 
@@ -228,17 +229,25 @@ $('loadBtn').addEventListener('click', 장면불러오기);
 /* =====================================================================
    ④  센서 값 → 움직임  (👉 여기를 바꿔보세요)
    ===================================================================== */
-const 열림기준 = 30;            // 회전 모드에서 이 각도(도)를 넘으면 "열림" (Proposal: 30° 이상 = 열림)
+const 열림기준 = 30, 닫힘기준 = 25;
+let 창문열림 = false;
 let 목표 = { rot: 0, x: 0, tx: 0, tz: 0 }, 현재 = { rot: 0, x: 0, tx: 0, tz: 0 };
 const 가두기 = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function 센서반영(d) {
   const beta = Math.abs(d.beta || 0), gamma = d.gamma || 0;
   const mode = $('mapMode').value;
-  if (mode === 'rotate')      { 목표.rot = 가두기(beta, 0, 75); }   // 실제 창문은 최대 약 75°까지 열림
-  else if (mode === 'slide')  { 목표.x = 가두기(beta, 0, 90) / 90 * 0.5; }
-  else                        { 목표.tx = 가두기(d.beta || 0, -45, 45); 목표.tz = 가두기(gamma, -45, 45); }
-  const 열림 = mode === 'rotate' ? beta > 열림기준 : mode === 'slide' ? beta > 열림기준 : Math.abs(gamma) > 15;
+  if (mode === 'rotate') {
+    // 폰에서 보정한 각도만 사용합니다. beta로 되돌아가지 않습니다.
+    if (!Number.isFinite(d.windowAngle) || d.windowAngle < 0 || d.windowAngle > 180) return;
+    목표.rot = d.windowAngle;
+    if (목표.rot >= 열림기준) 창문열림 = true;
+    else if (목표.rot <= 닫힘기준) 창문열림 = false;
+    $('windowAngle').textContent = 목표.rot.toFixed(1) + '°';
+  }
+  else if (mode === 'slide') { 목표.x = 가두기(beta, 0, 90) / 90 * 0.5; }
+  else { 목표.tx = 가두기(d.beta || 0, -45, 45); 목표.tz = 가두기(gamma, -45, 45); }
+  const 열림 = mode === 'rotate' ? 창문열림 : mode === 'slide' ? beta > 열림기준 : Math.abs(gamma) > 15;
   $('상태').textContent = 열림 ? '열림' : '닫힘';
   $('상태').style.color = 열림 ? '#ffd166' : '#fff';
 }
@@ -246,13 +255,13 @@ function 센서반영(d) {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const k = 0.15;                                   // 👉 1 이면 즉시 반응(떨림), 0.05 면 느긋
-  현재.rot += (목표.rot - 현재.rot) * k; 현재.x += (목표.x - 현재.x) * k;
+  현재.rot = 목표.rot; 현재.x += (목표.x - 현재.x) * k; // 회전은 표시 각도와 동일하게, 별도 보간·75° 제한 없음
   현재.tx += (목표.tx - 현재.tx) * k;  현재.tz += (목표.tz - 현재.tz) * k;
   if (오브젝트) {
     const mode = $('mapMode').value; const [px] = $('objPos').value.split(',').map(v => parseFloat(v) || 0);
     if (창짝) 창짝.rotation.y = THREE.MathUtils.degToRad(창짝닫힘각);   // 기본은 닫힌 창짝
     if (mode === 'rotate' && 창짝) {
-      // 창틀은 그대로, 창짝만 경첩을 축으로 회전 (beta 1° = 창문 1°, 1:1 / 최대 75°)
+      // 창틀은 고정, 창짝만 수직 경첩 회전. 표시된 창문 각도 1° = 창짝 1°
       오브젝트.rotation.set(0, 0, 0); 오브젝트.position.x = px;
       창짝.rotation.y = THREE.MathUtils.degToRad(창짝닫힘각 - 현재.rot);
     }
@@ -261,6 +270,8 @@ renderer.setAnimationLoop(() => {
     else { 오브젝트.rotation.set(THREE.MathUtils.degToRad(현재.tx), 0, THREE.MathUtils.degToRad(현재.tz)); 오브젝트.position.x = px; }
   }
   if (mixer) mixer.update(clock.getDelta());
+  // GLB 애니메이션이 센서가 정한 창짝 각도를 덮어쓰지 않도록 최종 적용합니다.
+  if (창짝 && $('mapMode').value === 'rotate') 창짝.rotation.y = THREE.MathUtils.degToRad(창짝닫힘각 - 현재.rot);
   controls.update();
   renderer.render(scene, camera);
 });
@@ -298,15 +309,15 @@ $('disconnBtn').addEventListener('click', () => {
   $('connBtn').style.display = 'block'; $('disconnBtn').style.display = 'none';
 });
 
-// 폰 없이 테스트: 6초 주기로 가짜 beta 값을 진짜와 같은 경로(센서반영)로 넣습니다
+// 폰 없이 테스트: 보정된 창문 각도를 실제 수신과 같은 경로로 넣습니다
 $('simBtn').addEventListener('click', () => {
   if (시뮬) { clearInterval(시뮬); 시뮬 = null; $('simBtn').textContent = '폰 없이 테스트 (시뮬레이션)'; return; }
   $('simBtn').textContent = '시뮬레이션 끄기';
   const t0 = Date.now();
   시뮬 = setInterval(() => {
     const p = (Date.now() - t0) / 6000 * Math.PI * 2;
-    const d = { ax: 0, ay: 0, az: 9.8, alpha: 0, beta: +(90 + 90 * Math.sin(p) + (Math.random() - .5) * 4).toFixed(1),
-      gamma: +(30 * Math.sin(p * 0.5)).toFixed(1), t: Date.now() };
+    const d = { ax: 0, ay: 0, az: 9.8, alpha: 0, beta: 0, gamma: 0,
+      windowAngle: +(45 + 45 * Math.sin(p)).toFixed(1), t: Date.now() };
     받은수++; $('count').textContent = 받은수; $('payload').textContent = JSON.stringify(d) + ' (시뮬레이션)';
     센서반영(d);
   }, 100);

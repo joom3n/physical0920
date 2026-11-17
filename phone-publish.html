@@ -22,7 +22,7 @@
 </head>
 <body>
 <h1>폰 센서 전송 (MQTT publish)</h1>
-<p class="sub">폰을 기울이면 beta/gamma 값을 <code>khu/pcomp/{ID}/sensor</code> 로 보냅니다.<br>
+<p class="sub">폰을 세운 채 수직축으로 돌리면 닫힌 방향 대비 창문 각도를 <code>khu/pcomp/{ID}/sensor</code> 로 보냅니다.<br>
 센서는 <b>https 주소(GitHub Pages)</b> 에서만 동작합니다. 노트북에서는 아래 슬라이더 발행을 쓰세요.</p>
 
 <div class="card">
@@ -35,15 +35,16 @@
 <div class="card">
   <b>① 폰 센서로 전송</b>
   <button id="sensorBtn">센서 시작 &amp; 전송</button>
-  <div class="row" style="margin-top:10px"><span>beta (앞뒤 기울기)</span><span id="bV" class="val">–</span></div>
-  <div class="row"><span>gamma (좌우 기울기)</span><span id="gV" class="val">–</span></div>
+  <p class="sub">시작 후 보정이 끝날 때까지 2초간 폰을 닫힌 방향으로 가만히 세워 두세요. 다시 누르면 재보정합니다.</p>
+  <div class="row" style="margin-top:10px"><span>수직축 방향 (alpha / 나침반)</span><span id="aV" class="val">–</span></div>
+  <div class="row"><span>창문 각도 (닫힘 = 0°)</span><span id="angleV" class="val">–</span></div>
   <div class="row"><span>센서 상태</span><span id="sState" class="val">꺼짐</span></div>
 </div>
 
 <div class="card">
   <b>② 센서 없이 슬라이더로 전송 (노트북·테스트용)</b>
-  <label style="margin-top:10px" for="sl">beta <span id="slV" class="val">90</span>°</label>
-  <input id="sl" type="range" min="0" max="180" value="90" step="1">
+  <label style="margin-top:10px" for="sl">창문 각도 <span id="slV" class="val">0</span>°</label>
+  <input id="sl" type="range" min="0" max="180" value="0" step="1">
   <button id="autoBtn" class="gray">자동으로 왔다갔다 (10초 주기)</button>
 </div>
 
@@ -57,6 +58,26 @@ const SEND_MS = 200;                              // 초당 5회 (무료 한도 
 
 const $ = id => document.getElementById(id);
 let client = null, sent = 0, beta = 90, gamma = 0, alpha = 0, timer = null, autoTimer = null;
+let windowAngle = null, sensorActive = false, headingSource = null;
+let calibrationStart = null, closedHeading = null, sumSin = 0, sumCos = 0;
+const CALIBRATION_MS = 2000;
+const normalizeHeading = value => ((value % 360) + 360) % 360;
+const headingDifference = (heading, reference) => Math.abs(((heading - reference + 540) % 360) - 180);
+
+function showAngle() {
+  $('angleV').textContent = windowAngle.toFixed(1) + '°';
+  $('sl').value = windowAngle; $('slV').textContent = windowAngle.toFixed(1);
+}
+
+function stopSensor() {
+  sensorActive = false;
+  removeEventListener('deviceorientation', onOrient);
+}
+
+function stopAuto() {
+  clearInterval(autoTimer); autoTimer = null;
+  $('autoBtn').textContent = '자동으로 왔다갔다 (10초 주기)';
+}
 
 $('idInput').value = (() => { try { return localStorage.getItem('khu_pcomp_id') || ''; } catch (e) { return ''; } })();
 
@@ -76,43 +97,81 @@ function connect() {
 }
 
 function publish() {
-  if (!client || !client.connected) return;
+  if (!client || !client.connected || windowAngle === null) return;
   const id = $('idInput').value.trim();
-  const d = { ax: 0, ay: 0, az: 9.8, alpha: +alpha.toFixed(1), beta: +beta.toFixed(1), gamma: +gamma.toFixed(1), t: Date.now() };
+  const d = { ax: 0, ay: 0, az: 9.8, alpha: +alpha.toFixed(1), beta: +beta.toFixed(1), gamma: +gamma.toFixed(1), windowAngle, t: Date.now() };
   client.publish(토픽(id), JSON.stringify(d), { qos: 0 });
   sent++; $('sent').textContent = sent;
 }
 
 // ① 폰 센서
 function onOrient(e) {
-  if (e.beta == null) return;
-  alpha = e.alpha || 0; beta = e.beta; gamma = e.gamma || 0;
-  $('bV').textContent = beta.toFixed(1) + '°'; $('gV').textContent = gamma.toFixed(1) + '°';
-  $('sl').value = Math.max(0, Math.min(180, beta)); $('slV').textContent = Math.round($('sl').value);
+  if (!sensorActive) return;
+  // iOS는 나침반 방향, 그 외에는 alpha의 상대 회전 사용. 한 보정 중에는 소스를 바꾸지 않습니다.
+  if (!headingSource) {
+    if (Number.isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) headingSource = 'webkitCompassHeading';
+    else if (Number.isFinite(e.alpha)) headingSource = 'alpha';
+    else return;
+  }
+  const rawHeading = e[headingSource];
+  if (!Number.isFinite(rawHeading) || (headingSource === 'webkitCompassHeading' && rawHeading < 0)) return;
+  alpha = normalizeHeading(rawHeading);
+  beta = Number.isFinite(e.beta) ? e.beta : 0; gamma = Number.isFinite(e.gamma) ? e.gamma : 0;
+  $('aV').textContent = alpha.toFixed(1) + '° (' + headingSource + ')';
+  const now = performance.now();
+  if (closedHeading === null) {
+    if (calibrationStart === null) calibrationStart = now;
+    if (now - calibrationStart < CALIBRATION_MS) {
+      const radians = alpha * Math.PI / 180;
+      sumSin += Math.sin(radians); sumCos += Math.cos(radians);
+      $('sState').textContent = '닫힌 방향 보정 중…';
+      return;
+    }
+    if (Math.hypot(sumSin, sumCos) < 1e-6) {
+      calibrationStart = null; sumSin = sumCos = 0;
+      $('sState').textContent = '방향 불안정: 가만히 세워 주세요';
+      return;
+    }
+    closedHeading = normalizeHeading(Math.atan2(sumSin, sumCos) * 180 / Math.PI);
+    $('sState').textContent = '보정 완료 ✔'; $('sState').className = 'val ok';
+  }
+  // 359° → 1°도 2°로 계산. 양쪽 여닫이 방향 모두 양의 각도로 표시합니다.
+  windowAngle = +headingDifference(alpha, closedHeading).toFixed(1);
+  showAngle();
 }
 $('sensorBtn').addEventListener('click', async () => {
   if (!connect()) return;
   try {
+    stopSensor(); stopAuto(); windowAngle = null;
+    $('angleV').textContent = '–';
+    if (typeof DeviceOrientationEvent === 'undefined') throw new Error('방향 센서를 지원하지 않습니다');
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       const r = await DeviceOrientationEvent.requestPermission();      // iPhone: 권한 팝업
       if (r !== 'granted') { $('sState').textContent = '권한 거부됨'; $('sState').className = 'val err'; return; }
     }
+    headingSource = null; calibrationStart = null; closedHeading = null; sumSin = sumCos = 0;
+    sensorActive = true;
     addEventListener('deviceorientation', onOrient);
-    $('sState').textContent = '켜짐 ✔'; $('sState').className = 'val ok';
+    $('sState').textContent = '센서 대기: 닫힌 방향으로 2초 유지'; $('sState').className = 'val';
   } catch (err) { $('sState').textContent = '오류: ' + err.message; $('sState').className = 'val err'; }
 });
 
 // ② 슬라이더 / 자동
-$('sl').addEventListener('input', () => { connect(); beta = +$('sl').value; $('slV').textContent = beta; });
+$('sl').addEventListener('input', () => {
+  stopSensor(); stopAuto(); connect();
+  windowAngle = +$('sl').value; showAngle();
+  $('sState').textContent = '슬라이더 모드'; $('sState').className = 'val';
+});
 $('autoBtn').addEventListener('click', () => {
-  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $('autoBtn').textContent = '자동으로 왔다갔다 (10초 주기)'; return; }
+  if (autoTimer) { stopAuto(); return; }
   if (!connect()) return;
+  stopSensor(); $('sState').textContent = '자동 테스트 모드'; $('sState').className = 'val';
   $('autoBtn').textContent = '자동 끄기';
   const t0 = Date.now();
   autoTimer = setInterval(() => {
     const p = (Date.now() - t0) / 10000 * Math.PI * 2;
-    beta = 90 + 90 * Math.sin(p); gamma = 30 * Math.sin(p / 2);
-    $('sl').value = beta; $('slV').textContent = Math.round(beta);
+    windowAngle = +(90 + 90 * Math.sin(p)).toFixed(1);
+    showAngle();
   }, 50);
 });
 </script>
