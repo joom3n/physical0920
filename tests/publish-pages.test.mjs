@@ -65,6 +65,7 @@ for (const name of ['phone-publish.html', 'twin-control.html']) {
     const message = client.messages.at(-1);
     assert.equal(message.topic, 'khu/pcomp/5365/sensor');
     assert.equal(message.payload.windowAngle, 80);
+    assert.equal(message.payload.source, name.startsWith('phone') ? 'phone' : 'control');
     assert.ok(Number.isFinite(message.payload.t));
     assert.equal(storage.size, 1); // Only ID; never credentials.
     page.click(connectButton);

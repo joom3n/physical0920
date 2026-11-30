@@ -29,6 +29,7 @@
 <main class="app-main">
 <p class="intro">폰을 세운 채 수직축으로 돌리면 닫힌 방향 대비 창문 각도를 <code>khu/pcomp/{ID}/sensor</code> 로 보냅니다.
 센서는 <b>https 주소(GitHub Pages)</b> 에서만 동작합니다. 노트북에서는 아래 ② 슬라이더 발행을 쓰세요.</p>
+<p class="callout info">메인 트윈에서 <b>① 센서 따라가기 → 집 공기계</b>를 선택하세요. 현장 제어판으로 전환할 때 집 폰의 전송을 중단할 필요는 없습니다.</p>
 
 <section class="card" aria-labelledby="p-conn">
   <h2 class="group-title" id="p-conn"><span class="step">1</span>MQTT 연결</h2>
@@ -142,7 +143,7 @@ function connect() {
 function publish() {
   if (!client || !client.connected || windowAngle === null) return;
   const id = connectionID;
-  const d = { ax: 0, ay: 0, az: 9.8, alpha: +alpha.toFixed(1), beta: +beta.toFixed(1), gamma: +gamma.toFixed(1), windowAngle, t: Date.now() };
+  const d = { source: 'phone', ax: 0, ay: 0, az: 9.8, alpha: +alpha.toFixed(1), beta: +beta.toFixed(1), gamma: +gamma.toFixed(1), windowAngle, t: Date.now() };
   client.publish(토픽(id), JSON.stringify(d), { qos: 0 });
   sent++; $('sent').textContent = sent;
 }

@@ -28,7 +28,7 @@
 <main class="app-main wide">
   <p class="intro">센서 대신 <b>슬라이더와 버튼</b>으로 표준 JSON 메시지를 MQTT 브로커에 보냅니다.
   같은 서버·계정·ID로 연결한 <a href="./index.html" target="_blank" rel="noopener">내 방 창문 트윈</a>이 따라 움직입니다.</p>
-  <div class="callout">트윈은 <b>① 센서 따라가기</b> 모드로 두세요. 보드와 폰 센서는 잠시 꺼 두어 입력이 섞이지 않게 하세요.</div>
+  <div class="callout">트윈에서 <b>① 센서 따라가기 → 현장 제어판</b>을 선택한 뒤 슬라이더나 열기/닫기를 조작하세요. 집 공기계가 계속 전송해도 선택되지 않은 입력은 반영하지 않습니다.</div>
 
   <div class="control-grid">
   <section class="card" aria-labelledby="c-conn">
@@ -120,7 +120,7 @@ function 페이로드() {
   const beta = +$('beta').value, gamma = +$('gamma').value, alpha = +$('alpha').value;
   const r = x => x * Math.PI / 180;   // 기울기에 맞는 중력 가속도 흉내 (합이 약 9.8)
   return { ax: +(9.8 * Math.sin(r(gamma))).toFixed(2), ay: +(9.8 * Math.sin(r(beta))).toFixed(2), az: +(9.8 * Math.cos(r(beta)) * Math.cos(r(gamma))).toFixed(2),
-           windowAngle: beta, alpha: +alpha.toFixed(1), beta: +beta.toFixed(1), gamma: +gamma.toFixed(1), t: Date.now() };
+           source: 'control', windowAngle: beta, alpha: +alpha.toFixed(1), beta: +beta.toFixed(1), gamma: +gamma.toFixed(1), t: Date.now() };
 }
 function 보내기() {
   const d = 페이로드(); $('vBeta').textContent = d.beta; $('vGamma').textContent = d.gamma; $('vAlpha').textContent = d.alpha;

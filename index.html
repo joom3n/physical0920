@@ -68,16 +68,24 @@
       <section class="group" aria-labelledby="g-sim">
         <h2 class="group-title" id="g-sim"><span class="step">▶</span>연결 없이 미리 보기</h2>
         <button id="simBtn" class="gray">폰 없이 테스트 (시뮬레이션)</button>
-        <p class="help">브로커·보드 없이 창문이 0~90° 사이를 6초 주기로 움직입니다. 실제 입력과 함께 켜면 값이 섞이니 시연 전에 꺼 주세요.</p>
+        <p class="help">브로커·보드 없이 창문이 0~90° 사이를 6초 주기로 움직입니다. 실행 중에는 원격 입력을 무시합니다. 실제 상태를 보려면 시뮬레이션을 끄세요.</p>
       </section>
 
       <section class="group" aria-labelledby="g-led">
         <h2 class="group-title" id="g-led"><span class="step">2</span>창문 제어 모드<span class="tag">과제 ②</span></h2>
         <label for="sourceMode">입력 방향</label>
         <select id="sourceMode">
-          <option value="sensor">① 센서 따라가기 (보드 → 웹)</option>
+          <option value="sensor">① 센서 따라가기 (폰·보드·제어판 → 웹)</option>
           <option value="web">② 웹에서 조작 (웹 → 보드 LED)</option>
         </select>
+        <label for="inputSource">센서 입력 선택 (① 모드)</label>
+        <select id="inputSource">
+          <option value="phone">집 공기계</option>
+          <option value="control">현장 제어판</option>
+          <option value="esp32" selected>ESP32</option>
+        </select>
+        <p id="inputState" class="help" aria-live="polite">ESP32 입력 대기 중</p>
+        <p class="help">선택한 입력만 반영합니다. 제어판 선택 후 슬라이더나 열기/닫기를 조작하세요. 집 공기계를 끌 필요는 없습니다.</p>
         <label for="manualAngle" class="slider-label"><span>웹 창문 각도 <small>(② 모드에서 사용)</small></span><span class="readout"><span id="manualAngleValue">0</span>°</span></label>
         <input id="manualAngle" type="range" min="0" max="90" step="1" value="0" disabled>
         <div class="led-scale" aria-hidden="true">
@@ -96,7 +104,7 @@
           <div class="stat"><span class="k">지연 (latency)</span><span class="v" id="latency">– ms</span></div>
         </div>
         <div id="payload">아직 받은 값이 없습니다.</div>
-        <p class="help">다른 페이지도 같은 서버·계정·ID(기본 5365)로 연결하세요. 센서 따라가기 모드에서는 입력 장치를 하나만 켜세요.</p>
+        <p class="help">다른 페이지도 같은 서버·계정·ID(기본 5365)로 연결하세요. 폰·제어판은 최신 페이지로 새로고침해야 입력 구분이 됩니다.</p>
       </section>
 
       <section class="group" aria-label="장면·모델 설정">
@@ -158,6 +166,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
 import { angleToRGB, createAnglePublisher } from './twin-led-control.mjs';
+import { acceptsSensor } from './twin-input-source.mjs';
 
 /* =====================================================================
    ①  여기를 바꿔보세요 — 브로커·토픽 규약 (수업 공통, 폰·ESP32 와 같아야 합니다)
@@ -326,6 +335,15 @@ renderer.setAnimationLoop(() => {
    ===================================================================== */
 let client = null, 받은수 = 0, 시뮬 = null;
 let 연결준비 = false, 연결ID = '', 최근센서 = null;
+function 입력초기화() {
+  최근센서 = null;
+  if (시뮬) { clearInterval(시뮬); 시뮬 = null; $('simBtn').textContent = '폰 없이 테스트 (시뮬레이션)'; }
+  받은수 = 0; $('count').textContent = '0'; $('latency').textContent = '– ms';
+  $('payload').textContent = '선택한 입력의 새 데이터를 기다리는 중…';
+  const name = $('inputSource').selectedOptions[0].textContent;
+  $('inputState').textContent = name + ' 입력 대기 중 · 장면은 마지막 각도 유지';
+}
+$('inputSource').addEventListener('change', 입력초기화);
 const 명령발행기 = createAnglePublisher({
   isConnected: () => !!client?.connected && 연결준비 && $('sourceMode').value === 'web',
   publish: (payload, done) => client.publish(토픽명령(연결ID), payload,
@@ -348,6 +366,8 @@ $('sourceMode').addEventListener('change', () => {
   $('manualAngle').disabled = !web;
   $('mapMode').disabled = web;
   $('simBtn').disabled = web;
+  $('inputSource').disabled = web;
+  $('inputState').textContent = web ? '웹 조작 중: 센서 입력은 창문에 반영하지 않음' : $('inputSource').selectedOptions[0].textContent + ' 입력 대기 중';
   if (시뮬) { clearInterval(시뮬); 시뮬 = null; $('simBtn').textContent = '폰 없이 테스트 (시뮬레이션)'; }
   if (web) { $('mapMode').value = 'rotate'; 웹각도반영(); }
   else {
@@ -369,6 +389,7 @@ $('connBtn').addEventListener('click', () => {
   localStorage.setItem('khu_pcomp_id', id);
   if (client) client.end(true);
   연결준비 = false; 연결ID = id; 명령발행기.reset();
+  입력초기화();
   상태표시('연결 중…', '');
   client = mqtt.connect(broker, { ...auth,
     clientId: 'splat-twin-' + id + '-' + Math.random().toString(16).slice(2, 8),
@@ -390,10 +411,12 @@ $('connBtn').addEventListener('click', () => {
   client.on('offline', () => { 연결준비 = false; 명령발행기.reset(); 상태표시('연결 끊김 / 재접속 대기', 'err'); });
   client.on('message', (topic, payload) => {
     let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+    if (시뮬 || !acceptsSensor(d, $('inputSource').value)) return;
     받은수++; $('count').textContent = 받은수;
     if (Number.isFinite(d.t)) $('latency').textContent = (Date.now() - d.t) + ' ms';
     $('payload').textContent = payload.toString();
     최근센서 = d;
+    if ($('sourceMode').value === 'sensor') $('inputState').textContent = $('inputSource').selectedOptions[0].textContent + ' 수신 중';
     if ($('sourceMode').value === 'sensor') 센서반영(d);
   });
 });
@@ -405,8 +428,9 @@ $('disconnBtn').addEventListener('click', () => {
 
 // 폰 없이 테스트: 보정된 창문 각도를 실제 수신과 같은 경로로 넣습니다
 $('simBtn').addEventListener('click', () => {
-  if (시뮬) { clearInterval(시뮬); 시뮬 = null; $('simBtn').textContent = '폰 없이 테스트 (시뮬레이션)'; return; }
+  if (시뮬) { 입력초기화(); return; }
   $('simBtn').textContent = '시뮬레이션 끄기';
+  $('inputState').textContent = '로컬 시뮬레이션 중: 원격 입력은 잠시 무시';
   const t0 = Date.now();
   시뮬 = setInterval(() => {
     const p = (Date.now() - t0) / 6000 * Math.PI * 2;
