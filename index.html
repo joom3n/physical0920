@@ -3,110 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>스플랫 디지털 트윈 (Gaussian Splat 배경 + AI 메시 오브젝트 + MQTT)</title>
+<title>창문 디지털 트윈 — 3D 장면 · MQTT</title>
+<meta name="theme-color" content="#090d12">
+<!-- 첫 화면 깜빡임 방지용 최소 스타일. 나머지 디자인은 twin-ui.css (로컬 파일, 외부 요청 없음) -->
 <style>
-  html, body { margin:0; height:100%; overflow:hidden; background:#101418;
-    font-family: system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-  #안내 { position:fixed; left:0; right:0; top:0; z-index:10;
-    background:rgba(20,24,32,.85); color:#fff; padding:10px 14px; font-size:14px; line-height:1.5; }
-  #안내 b { color:#7fd1ff; }
-  #패널 { position:fixed; left:14px; top:72px; z-index:10; width:290px; max-height:calc(100% - 90px); overflow:auto;
-    background:rgba(20,24,32,.9); color:#eef2f8; border:1px solid #2e3849; border-radius:12px; padding:12px 14px; box-sizing:border-box; }
-  #패널 h2 { font-size:13px; margin:10px 0 6px; color:#7fd1ff; font-weight:600; }
-  #패널 h2:first-child { margin-top:0; }
-  label { font-size:12px; color:#9fb0c6; display:block; margin:6px 0 3px; }
-  input, select { width:100%; font:inherit; font-size:14px; padding:7px 8px; border-radius:8px;
-    border:1px solid #2e3849; background:#0e1219; color:#fff; box-sizing:border-box; }
-  input.id { font-size:18px; text-align:center; letter-spacing:.12em; }
-  button { width:100%; font:inherit; font-size:14px; font-weight:700; padding:9px; margin-top:7px;
-    border:0; border-radius:10px; background:#2f6fed; color:#fff; cursor:pointer; }
-  button:hover { background:#1f57c8; }
-  button.gray { background:#3a4657; }
-  .row { display:flex; justify-content:space-between; padding:3px 0; font-size:13px; }
-  .row .k { color:#9fb0c6; }
-  .row .v { font-variant-numeric:tabular-nums; font-weight:700; }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#666; margin-right:6px; }
-  .dot.on { background:#37d67a; box-shadow:0 0 8px #37d67a; }
-  .dot.err { background:#ff7676; }
-  hr { border:0; border-top:1px solid #2e3849; margin:10px 0; }
-  #payload { font-family: ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:#9fe8b4;
-    background:#0e1219; border-radius:7px; padding:8px; word-break:break-all; line-height:1.5; margin-top:6px; }
-  #상태 { position:fixed; right:14px; top:72px; z-index:10;
-    background:rgba(20,24,32,.9); color:#fff; border:1px solid #2e3849; border-radius:12px;
-    padding:14px 20px; font-size:22px; font-weight:800; }
-  #로딩 { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:5; color:#9fb0c6; font-size:15px;
-    background:rgba(20,24,32,.8); padding:10px 16px; border-radius:10px; }
-  code { background:#0e1219; padding:1px 5px; border-radius:5px; font-size:12px; }
-  small { color:#9fb0c6; font-size:11px; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#090d12; color:#e9eff7;
+    font-family: system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 </style>
+<link rel="stylesheet" href="./twin-ui.css">
 </head>
-<body>
+<body class="page-twin">
 
-<div id="안내">
-  <b>스플랫 디지털 트윈</b> — 폰(<code>phone-publish.html</code>)이나 ESP32가 보낸 센서 값을 MQTT로 받아
-  <b>스캔한 내 공간(Gaussian Splat)</b> 안의 <b>오브젝트(AI 메시 GLB 또는 분리한 스플랫)</b>를 실시간으로 움직입니다.<br>
-  왼쪽에서 배경·오브젝트 파일을 고르고, <b>폰과 똑같은 ID</b>로 "연결"을 누르세요. 👉 파일 주소를 내 GitHub Pages의 <code>assets/…</code> 로 바꾸면 내 공간이 됩니다.
-</div>
+<!-- 위쪽: 제목·다른 페이지 링크(왼쪽) + 현재 상태 HUD(오른쪽). 빈 공간은 3D 조작이 통과합니다. -->
+<header id="안내" class="topbar">
+  <div class="topbar-left">
+    <div class="brand glass">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>창문 디지털 트윈</h1>
+        <p>MQTT로 받은 창문 각도를 스캔한 내 방 3D 장면에 실시간 반영</p>
+      </div>
+    </div>
+  </div>
 
-<div id="패널">
-  <h2>① 배경 — 스캔한 공간 (.spz / .ply)</h2>
-  <label>스플랫 파일 주소 <small>(Scaniverse → SuperSplat 정리 → SPZ 내보내기)</small></label>
-  <input id="bgUrl" value="assets/room.spz">
-  <h2>② 오브젝트 — 움직일 실물</h2>
-  <label>종류</label>
-  <select id="objType">
-    <option value="glb" selected>AI 메시 GLB (Meshy 등)</option>
-    <option value="splat">분리한 스플랫 (.spz, SuperSplat Separate)</option>
-    <option value="box">임시 박스 (파일 없이 테스트)</option>
-  </select>
-  <label>오브젝트 파일 주소</label>
-  <input id="objUrl" value="assets/Window_Procedural.glb">
-  <label>오브젝트 위치 x, y, z (m) · 크기 배율</label>
-  <input id="objPos" value="-2.085, 0.93, 3.27, 0.887, 180">
-  <label>센서 값 → 움직임</label>
-  <select id="mapMode">
-    <option value="rotate">여닫이 회전 — 보정된 수직축 각도(windowAngle), y축 1:1 회전</option>
-    <option value="slide">이동 — beta 를 0~0.5 m 로 바꿔 x축 이동 (서랍)</option>
-    <option value="tilt">기울기 — beta·gamma 그대로 x·z축 회전 (샌드백·의자)</option>
-  </select>
-  <button id="loadBtn">장면 불러오기</button>
+  <section class="hud glass" aria-label="현재 창문 상태">
+    <div class="hud-cell">
+      <span class="hud-label">창문</span>
+      <div id="상태" class="hud-state">닫힘</div>
+    </div>
+    <div class="hud-cell">
+      <span class="hud-label">각도</span>
+      <span id="windowAngle" class="hud-angle">0.0°</span>
+    </div>
+    <div class="hud-conn" aria-live="polite"><span class="dot" id="dot"></span><span id="connState">대기 중</span></div>
+  </section>
+</header>
 
-  <h2>③ MQTT 연결</h2>
-  <label>브로커 WSS 주소 (보드와 같은 EMQX 배포)</label>
-  <input id="brokerInput" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
-  <label>MQTT 사용자 이름</label>
-  <input id="mqttUser" autocomplete="off">
-  <label>MQTT 비밀번호 (저장하지 않음)</label>
-  <input id="mqttPassword" type="password" autocomplete="off">
-  <small>EMQX에서 이 토픽의 구독 권한이 있는 계정을 입력하세요. 비밀번호는 GitHub에 넣지 마세요.</small>
-  <label>폰/ESP32 에서 쓴 것과 같은 ID</label>
-  <input id="idInput" class="id" maxlength="12" placeholder="예: 1234">
-  <button id="connBtn">연결</button>
-  <button id="disconnBtn" class="gray" style="display:none">연결 끊기</button>
-  <button id="simBtn" class="gray">폰 없이 테스트 (시뮬레이션)</button>
-  <small><a href="./phone-publish.html" target="_blank" rel="noopener" style="color:#7fd1ff">폰 센서 열기</a> · <a href="./twin-control.html" target="_blank" rel="noopener" style="color:#7fd1ff">제어판 열기</a><br>다른 페이지도 같은 서버·계정·ID(기본 5365)로 연결하세요. 센서 따라가기 모드에서 입력 장치는 하나만 사용하세요. 아래 시뮬레이션은 연결·보드 없이도 동작합니다.</small>
-  <hr>
-  <div class="row"><span class="k"><span class="dot" id="dot"></span>상태</span><span class="v" id="connState">대기 중</span></div>
-  <div class="row"><span class="k">받은 메시지</span><span class="v" id="count">0</span></div>
-  <div class="row"><span class="k">지연(latency)</span><span class="v" id="latency">– ms</span></div>
-  <div class="row"><span class="k">창문 각도</span><span class="v" id="windowAngle">0.0°</span></div>
-  <div id="payload">아직 받은 값이 없습니다.</div>
-  <hr>
-  <h2>④ 과제 ② — 웹 창문 → 보드 RGB LED</h2>
-  <label>창문 제어 모드</label>
-  <select id="sourceMode">
-    <option value="sensor">① 센서 따라가기 (보드 → 웹)</option>
-    <option value="web">② 웹에서 조작 (웹 → 보드 LED)</option>
-  </select>
-  <label>웹 창문 각도: <span id="manualAngleValue">0</span>°</label>
-  <input id="manualAngle" type="range" min="0" max="90" step="1" value="0" disabled>
-  <div id="ledPreview" style="padding:8px;background:rgb(0,0,40);color:white">예상 LED: 파랑 (0°)</div>
-  <small>0° 파랑 → 45° 보라 → 90° 빨강. 값이 바뀔 때 최대 초당 5회 발행합니다.</small>
-  <div id="cmdState">센서 모드: 명령 발행 안 함</div>
-</div>
+<!-- 왼쪽(모바일은 아래쪽) 제어 패널. 머리글을 눌러 접으면 3D 장면이 넓게 보입니다. -->
+<aside id="패널" class="dock glass" aria-label="제어 패널">
+  <details class="dock-details" open>
+    <summary class="dock-toggle"><span>제어 패널</span><span class="dock-sub when-open">접기</span><span class="dock-sub when-closed">펼치기</span></summary>
+    <div class="dock-body">
 
-<div id="상태">닫힘</div>
-<div id="로딩">장면을 불러오는 중…</div>
+      <section class="group" aria-labelledby="g-conn">
+        <h2 class="group-title" id="g-conn"><span class="step">1</span>MQTT 연결</h2>
+        <label for="idInput">기기 ID (폰·보드·제어판과 같게)</label>
+        <input id="idInput" class="id" maxlength="12" placeholder="예: 1234">
+        <label for="mqttUser">MQTT 사용자 이름</label>
+        <input id="mqttUser" autocomplete="off">
+        <label for="mqttPassword">MQTT 비밀번호 (저장하지 않음)</label>
+        <input id="mqttPassword" type="password" autocomplete="off">
+        <p class="help">EMQX에서 이 토픽의 구독 권한이 있는 계정을 입력하세요. 비밀번호는 GitHub에 넣지 마세요.</p>
+        <details class="more">
+          <summary>브로커 서버 주소<span class="summary-note">EMQX WSS</span></summary>
+          <div class="more-body">
+            <label for="brokerInput">브로커 WSS 주소 (보드와 같은 EMQX 배포)</label>
+            <input id="brokerInput" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
+          </div>
+        </details>
+        <button id="connBtn">연결</button>
+        <button id="disconnBtn" class="gray" style="display:none">연결 끊기</button>
+      </section>
+
+      <section class="group" aria-labelledby="g-sim">
+        <h2 class="group-title" id="g-sim"><span class="step">▶</span>연결 없이 미리 보기</h2>
+        <button id="simBtn" class="gray">폰 없이 테스트 (시뮬레이션)</button>
+        <p class="help">브로커·보드 없이 창문이 0~90° 사이를 6초 주기로 움직입니다. 실제 입력과 함께 켜면 값이 섞이니 시연 전에 꺼 주세요.</p>
+      </section>
+
+      <section class="group" aria-labelledby="g-led">
+        <h2 class="group-title" id="g-led"><span class="step">2</span>창문 제어 모드<span class="tag">과제 ②</span></h2>
+        <label for="sourceMode">입력 방향</label>
+        <select id="sourceMode">
+          <option value="sensor">① 센서 따라가기 (보드 → 웹)</option>
+          <option value="web">② 웹에서 조작 (웹 → 보드 LED)</option>
+        </select>
+        <label for="manualAngle" class="slider-label"><span>웹 창문 각도 <small>(② 모드에서 사용)</small></span><span class="readout"><span id="manualAngleValue">0</span>°</span></label>
+        <input id="manualAngle" type="range" min="0" max="90" step="1" value="0" disabled>
+        <div class="led-scale" aria-hidden="true">
+          <div class="led-scale-bar"></div>
+          <div class="led-scale-labels"><span>0° 파랑</span><span>45° 보라</span><span>90° 빨강</span></div>
+        </div>
+        <div id="ledPreview" style="background:rgb(0,0,40)">예상 LED: 파랑 (0°)</div>
+        <div id="cmdState">센서 모드: 명령 발행 안 함</div>
+        <p class="help">웹 조작 모드에서 각도가 바뀌면 <code>khu/pcomp/{ID}/cmd</code> 로 최대 초당 5회 발행합니다. 이 모드에서는 센서 수신이 창문을 덮어쓰지 않습니다.</p>
+      </section>
+
+      <section class="group" aria-labelledby="g-data">
+        <h2 class="group-title" id="g-data"><span class="step">3</span>수신 데이터</h2>
+        <div class="stats">
+          <div class="stat"><span class="k">받은 메시지</span><span class="v" id="count">0</span></div>
+          <div class="stat"><span class="k">지연 (latency)</span><span class="v" id="latency">– ms</span></div>
+        </div>
+        <div id="payload">아직 받은 값이 없습니다.</div>
+        <p class="help">다른 페이지도 같은 서버·계정·ID(기본 5365)로 연결하세요. 센서 따라가기 모드에서는 입력 장치를 하나만 켜세요.</p>
+      </section>
+
+      <section class="group" aria-label="장면·모델 설정">
+        <details class="more">
+          <summary>장면·모델 설정<span class="summary-note">배경·창문 파일·위치</span></summary>
+          <div class="more-body">
+            <label for="bgUrl">배경 스플랫 파일 (.spz / .ply)</label>
+            <input id="bgUrl" value="assets/room.spz">
+            <p class="help">스캔한 공간: Scaniverse → SuperSplat 정리 → SPZ 내보내기. 내 GitHub Pages의 <code>assets/…</code> 주소를 씁니다.</p>
+            <label for="objType">오브젝트 종류</label>
+            <select id="objType">
+              <option value="glb" selected>AI 메시 GLB (Meshy 등)</option>
+              <option value="splat">분리한 스플랫 (.spz, SuperSplat Separate)</option>
+              <option value="box">임시 박스 (파일 없이 테스트)</option>
+            </select>
+            <label for="objUrl">오브젝트 파일 주소</label>
+            <input id="objUrl" value="assets/Window_Procedural.glb">
+            <label for="objPos">위치 x, y, z (m) · 크기 배율 · 회전(°)</label>
+            <input id="objPos" value="-2.085, 0.93, 3.27, 0.887, 180">
+            <label for="mapMode">센서 값 → 움직임</label>
+            <select id="mapMode">
+              <option value="rotate">여닫이 회전 — 보정된 수직축 각도(windowAngle), y축 1:1 회전</option>
+              <option value="slide">이동 — beta 를 0~0.5 m 로 바꿔 x축 이동 (서랍)</option>
+              <option value="tilt">기울기 — beta·gamma 그대로 x·z축 회전 (샌드백·의자)</option>
+            </select>
+            <button id="loadBtn" class="gray">장면 다시 불러오기</button>
+            <p class="help">파일·위치를 바꾼 뒤 눌러야 적용됩니다. 웹 조작 모드에서는 움직임 방식이 여닫이 회전으로 고정됩니다.</p>
+          </div>
+        </details>
+      </section>
+
+    </div>
+  </details>
+</aside>
+
+<div id="로딩" class="loading glass">장면을 불러오는 중…</div>
+<div class="view-hint" aria-hidden="true">드래그: 시점 회전 · 휠: 확대/축소 · 오른쪽 드래그: 이동</div>
 
 <!-- =====================================================================
      라이브러리 (CDN). 버전을 바꾸지 마세요 — AI가 다른 버전을 제안해도 이 세 줄은 그대로 둡니다.

@@ -3,64 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>트윈 제어판 — 센서 없이 MQTT 메시지로 3D 모델 움직이기</title>
+<title>트윈 제어판 — 센서 없이 MQTT로 창문 트윈 움직이기</title>
+<meta name="theme-color" content="#090d12">
+<!-- 첫 화면 깜빡임 방지용 최소 스타일. 나머지 디자인은 twin-ui.css (로컬 파일, 외부 요청 없음) -->
 <style>
-  body { margin:0; min-height:100vh; background:#101418; color:#eef2f8; font-family: system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-  header { background:rgba(20,24,32,.95); padding:12px 16px; font-size:14px; line-height:1.5; border-bottom:1px solid #2e3849; }
-  header b { color:#7fd1ff; }
-  main { max-width:720px; margin:0 auto; padding:16px; }
-  section { background:#161b22; border:1px solid #2e3849; border-radius:12px; padding:14px 16px; margin-bottom:14px; }
-  h2 { font-size:14px; margin:0 0 10px; color:#7fd1ff; }
-  label { display:block; font-size:13px; color:#9fb0c6; margin:10px 0 4px; }
-  input[type=text], input[type=password] { width:100%; font:inherit; font-size:18px; padding:9px; border-radius:8px; border:1px solid #2e3849; background:#0e1219; color:#fff; box-sizing:border-box; }
-  input[type=range] { width:100%; }
-  .v { float:right; color:#fff; font-variant-numeric:tabular-nums; }
-  button { font:inherit; font-size:14px; font-weight:700; padding:10px 14px; border:0; border-radius:10px; background:#2f6fed; color:#fff; cursor:pointer; margin:6px 6px 0 0; }
-  button.gray { background:#3a4657; } button.amber { background:#c47d12; }
-  .row { display:flex; justify-content:space-between; padding:3px 0; font-size:13px; } .row .k { color:#9fb0c6; } .row .v { font-weight:700; }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#666; margin-right:6px; } .dot.on { background:#37d67a; box-shadow:0 0 8px #37d67a; } .dot.err { background:#ff7676; }
-  #payload { font-family: ui-monospace,Menlo,Consolas,monospace; font-size:12px; color:#9fe8b4; background:#0e1219; border-radius:7px; padding:8px; word-break:break-all; line-height:1.5; margin-top:8px; }
-  code { background:#0e1219; padding:1px 5px; border-radius:5px; font-size:12px; }
-  small { color:#9fb0c6; }
+  body { margin:0; background:#090d12; color:#e9eff7;
+    font-family: system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 </style>
+<link rel="stylesheet" href="./twin-ui.css">
 </head>
-<body>
-<header>
-  <b>트윈 제어판</b> — 센서 대신 <b>슬라이더와 버튼</b>으로 표준 JSON 메시지를 MQTT 브로커에 보냅니다.
-  같은 서버·계정·ID로 연결한 <a href="./index.html">내 방 창문 트윈</a>이 따라 움직입니다. 트윈은 <b>① 센서 따라가기</b> 모드로 두세요. 보드와 폰 센서는 잠시 꺼 두어 입력이 섞이지 않게 하세요.
+<body class="page-sheet">
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div class="brand-text">
+      <h1>트윈 제어판</h1>
+      <p>센서 없이 슬라이더·버튼으로 windowAngle 발행</p>
+    </div>
+  </div>
+  <nav class="nav-links" aria-label="다른 페이지 (새 탭)">
+    <a class="chip-link" href="./index.html" target="_blank" rel="noopener">트윈 보기</a>
+  </nav>
 </header>
-<main>
-  <section>
-    <h2>① MQTT 연결</h2>
-    <label for="brokerInput">브로커 WSS 주소 (트윈과 같게)</label>
-    <input type="text" id="brokerInput" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
+<main class="app-main wide">
+  <p class="intro">센서 대신 <b>슬라이더와 버튼</b>으로 표준 JSON 메시지를 MQTT 브로커에 보냅니다.
+  같은 서버·계정·ID로 연결한 <a href="./index.html" target="_blank" rel="noopener">내 방 창문 트윈</a>이 따라 움직입니다.</p>
+  <div class="callout">트윈은 <b>① 센서 따라가기</b> 모드로 두세요. 보드와 폰 센서는 잠시 꺼 두어 입력이 섞이지 않게 하세요.</div>
+
+  <div class="control-grid">
+  <section class="card" aria-labelledby="c-conn">
+    <h2 class="group-title" id="c-conn"><span class="step">1</span>MQTT 연결</h2>
+    <label for="idInput">내 ID (트윈 페이지와 같게)</label>
+    <input type="text" id="idInput" maxlength="12" placeholder="예: 1234">
     <label for="mqttUser">MQTT 사용자 이름</label><input type="text" id="mqttUser" autocomplete="off">
     <label for="mqttPassword">MQTT 비밀번호 (저장하지 않음)</label><input type="password" id="mqttPassword" autocomplete="off">
-    <small>센서 토픽 발행 권한이 있는 계정을 입력하세요. 비밀번호는 저장하거나 URL에 넣지 않습니다.</small>
-    <label>내 ID (트윈 페이지와 같게)</label>
-    <input type="text" id="idInput" maxlength="12" placeholder="예: 1234">
+    <p class="help">센서 토픽 발행 권한이 있는 계정을 입력하세요. 비밀번호는 저장하거나 URL에 넣지 않습니다.</p>
+    <details class="more">
+      <summary>브로커 서버 주소<span class="summary-note">EMQX WSS</span></summary>
+      <div class="more-body">
+        <label for="brokerInput">브로커 WSS 주소 (트윈과 같게)</label>
+        <input type="text" id="brokerInput" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
+      </div>
+    </details>
     <button id="connBtn">연결</button><button id="disconnBtn" class="gray" style="display:none">연결 끊기</button>
-    <div style="margin-top:10px">
-      <div class="row"><span class="k"><span class="dot" id="dot"></span>상태</span><span class="v" id="connState">대기 중</span></div>
-      <div class="row"><span class="k">보내는 토픽</span><span class="v" id="topic">khu/pcomp/?/sensor</span></div>
-      <div class="row"><span class="k">보낸 메시지</span><span class="v" id="count">0</span></div>
+    <div class="stats">
+      <div class="stat stat-wide"><span class="k"><span class="dot" id="dot"></span>상태</span><span class="v" id="connState">대기 중</span></div>
+      <div class="stat"><span class="k">보내는 토픽</span><span class="v mono" id="topic">khu/pcomp/?/sensor</span></div>
+      <div class="stat"><span class="k">보낸 메시지</span><span class="v" id="count">0</span></div>
     </div>
   </section>
 
-  <section>
-    <h2>② 값 만들기 — 폰을 기울이는 대신 슬라이더</h2>
-    <label>창문 각도 (windowAngle) <span class="v" id="vBeta">0</span>°</label><input type="range" id="beta" min="0" max="180" value="0">
-    <label>gamma (좌우 기울기) <span class="v" id="vGamma">0</span></label><input type="range" id="gamma" min="-90" max="90" value="0">
-    <label>alpha (나침반 방향) <span class="v" id="vAlpha">0</span></label><input type="range" id="alpha" min="0" max="360" value="0">
-    <button id="openBtn">창문 열기 (80°)</button><button id="closeBtn">창문 닫기 (0°)</button><button id="simBtn" class="amber">시뮬레이션 (6초 주기 자동)</button>
-    <small>창문 각도는 windowAngle로 전송합니다. 센서 없이 창문의 열림·닫힘을 테스트할 수 있습니다.</small>
+  <section class="card card-primary" aria-labelledby="c-values">
+    <h2 class="group-title" id="c-values"><span class="step">2</span>값 만들기 — 폰을 돌리는 대신 슬라이더</h2>
+    <label for="beta" class="slider-label"><span>창문 각도 <code>windowAngle</code></span><span class="readout"><span class="v" id="vBeta">0</span>°</span></label><input type="range" id="beta" min="0" max="180" value="0">
+    <div class="btn-grid">
+      <button id="openBtn">창문 열기 (80°)</button><button id="closeBtn" class="gray">창문 닫기 (0°)</button><button id="simBtn" class="amber">시뮬레이션 (6초 주기 자동)</button>
+    </div>
+    <p class="help">창문 각도는 windowAngle로 전송합니다. 센서 없이 창문의 열림·닫힘을 테스트할 수 있습니다.</p>
+    <details class="more">
+      <summary>추가 센서 키<span class="summary-note">gamma · alpha</span></summary>
+      <div class="more-body">
+        <label for="gamma" class="slider-label"><span>gamma (좌우 기울기)</span><span class="readout"><span class="v" id="vGamma">0</span></span></label><input type="range" id="gamma" min="-90" max="90" value="0">
+        <label for="alpha" class="slider-label"><span>alpha (나침반 방향)</span><span class="readout"><span class="v" id="vAlpha">0</span></span></label><input type="range" id="alpha" min="0" max="360" value="0">
+        <p class="help">트윈의 여닫이 회전 모드는 windowAngle만 사용합니다. 두 값은 메시지에 함께 담기며, gamma는 트윈의 기울기 방식에서만 쓰입니다.</p>
+      </div>
+    </details>
     <div id="payload">아직 보낸 값이 없습니다.</div>
   </section>
 
-  <section>
-    <h2>③ 이 메시지는 어디로 가나</h2>
-    <small>제어판 → 입력한 EMQX Cloud 서버 → <code>khu/pcomp/{id}/sensor</code> → 같은 서버·ID의 트윈. 트윈 계정에는 구독, 제어판 계정에는 발행 권한이 필요합니다. 센서 데이터는 LED 명령 토픽(cmd)으로 보내지 않습니다.</small>
+  <section class="card span-all" aria-labelledby="c-flow">
+    <h2 class="group-title" id="c-flow"><span class="step">3</span>이 메시지는 어디로 가나</h2>
+    <div class="flow">
+      <span class="flow-node">제어판</span><span class="flow-arrow">→</span>
+      <span class="flow-node">입력한 EMQX Cloud 서버 (WSS)</span><span class="flow-arrow">→</span>
+      <span class="flow-node topic">khu/pcomp/{id}/sensor</span><span class="flow-arrow">→</span>
+      <span class="flow-node">같은 서버·ID의 트윈</span>
+    </div>
+    <p class="help">트윈 계정에는 구독, 제어판 계정에는 발행 권한이 필요합니다. 센서 데이터는 LED 명령 토픽(cmd)으로 보내지 않습니다.</p>
   </section>
+  </div>
 </main>
 
 <!-- MQTT.js (버전 고정) -->

@@ -3,58 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>폰 센서 전송 (MQTT publish)</title>
+<title>폰 센서 전송 — 창문 디지털 트윈</title>
+<meta name="theme-color" content="#090d12">
+<!-- 첫 화면 깜빡임 방지용 최소 스타일. 나머지 디자인은 twin-ui.css (로컬 파일, 외부 요청 없음) -->
 <style>
-  body { margin:0; padding:16px; font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif; background:#0f1722; color:#e8eef7; }
-  h1 { font-size:18px; margin:0 0 4px; }
-  p.sub { margin:0 0 16px; color:#9fb0c6; font-size:13px; line-height:1.5; }
-  .card { background:#182234; border-radius:12px; padding:14px; margin-bottom:14px; }
-  label { display:block; font-size:13px; color:#9fb0c6; margin-bottom:6px; }
-  input[type=text], input[type=number], input[type=password] { width:100%; box-sizing:border-box; padding:12px; font-size:18px; border-radius:8px; border:1px solid #2c3b54; background:#0f1722; color:#fff; }
-  input[type=range] { width:100%; }
-  button { width:100%; padding:14px; font-size:16px; border:0; border-radius:10px; background:#2f7cf6; color:#fff; margin-top:10px; }
-  button.gray { background:#3a475c; }
-  .row { display:flex; justify-content:space-between; font-size:14px; padding:3px 0; }
-  .val { font-variant-numeric:tabular-nums; font-weight:600; }
-  .ok { color:#4ade80; } .err { color:#f87171; }
-  code { background:#0f1722; padding:2px 6px; border-radius:4px; font-size:12px; }
+  body { margin:0; background:#090d12; color:#e9eff7;
+    font-family: system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 </style>
+<link rel="stylesheet" href="./twin-ui.css">
 </head>
-<body>
-<h1>폰 센서 전송 (MQTT publish)</h1>
-<p class="sub">폰을 세운 채 수직축으로 돌리면 닫힌 방향 대비 창문 각도를 <code>khu/pcomp/{ID}/sensor</code> 로 보냅니다.<br>
-센서는 <b>https 주소(GitHub Pages)</b> 에서만 동작합니다. 노트북에서는 아래 슬라이더 발행을 쓰세요.</p>
+<body class="page-sheet">
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div class="brand-text">
+      <h1>폰 센서 전송</h1>
+      <p>폰 방향 → 창문 각도 → MQTT 발행</p>
+    </div>
+  </div>
+  <nav class="nav-links" aria-label="다른 페이지 (새 탭)">
+    <a class="chip-link" href="./index.html" target="_blank" rel="noopener">트윈 보기</a>
+  </nav>
+</header>
 
-<div class="card">
-  <label for="brokerInput">브로커 WSS 주소 (트윈과 같게)</label>
-  <input id="brokerInput" type="text" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
+<main class="app-main">
+<p class="intro">폰을 세운 채 수직축으로 돌리면 닫힌 방향 대비 창문 각도를 <code>khu/pcomp/{ID}/sensor</code> 로 보냅니다.
+센서는 <b>https 주소(GitHub Pages)</b> 에서만 동작합니다. 노트북에서는 아래 ② 슬라이더 발행을 쓰세요.</p>
+
+<section class="card" aria-labelledby="p-conn">
+  <h2 class="group-title" id="p-conn"><span class="step">1</span>MQTT 연결</h2>
+  <label for="idInput">내 ID (학번 뒤 4자리 등 · 트윈과 같아야 함)</label>
+  <input id="idInput" type="text" inputmode="numeric" placeholder="예: 1234" autocomplete="off">
   <label for="mqttUser">MQTT 사용자 이름</label>
   <input id="mqttUser" type="text" autocomplete="off">
   <label for="mqttPassword">MQTT 비밀번호 (저장하지 않음)</label>
   <input id="mqttPassword" type="password" autocomplete="off">
-  <p class="sub">트윈과 같은 계정을 입력하세요. 센서 토픽 발행 권한이 필요합니다. 비밀번호는 저장하거나 URL에 넣지 않습니다.</p>
+  <p class="help">트윈과 같은 계정을 입력하세요. 센서 토픽 발행 권한이 필요합니다. 비밀번호는 저장하거나 URL에 넣지 않습니다.</p>
+  <details class="more">
+    <summary>브로커 서버 주소<span class="summary-note">EMQX WSS</span></summary>
+    <div class="more-body">
+      <label for="brokerInput">브로커 WSS 주소 (트윈과 같게)</label>
+      <input id="brokerInput" type="text" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
+    </div>
+  </details>
   <button id="connectBtn">연결 / 설정 바꿔 재연결</button>
-  <label for="idInput">내 ID (학번 뒤 4자리 등 · 뷰어와 같아야 함)</label>
-  <input id="idInput" type="text" inputmode="numeric" placeholder="예: 1234" autocomplete="off">
-  <div class="row" style="margin-top:10px"><span>연결 상태</span><span id="conn" class="val">대기</span></div>
-  <div class="row"><span>보낸 횟수</span><span id="sent" class="val">0</span></div>
-</div>
+  <div class="stats">
+    <div class="stat"><span class="k">연결 상태</span><span id="conn" class="val">대기</span></div>
+    <div class="stat"><span class="k">보낸 횟수</span><span id="sent" class="val">0</span></div>
+  </div>
+</section>
 
-<div class="card">
-  <b>① 폰 센서로 전송</b>
+<section class="card card-primary" aria-labelledby="p-sensor">
+  <h2 class="group-title" id="p-sensor"><span class="step">2</span>① 폰 센서로 전송</h2>
+  <ol class="steps" role="list">
+    <li><span><b>센서 시작</b>을 누르고, 권한 요청이 뜨면 동작·방향 접근을 허용합니다.</span></li>
+    <li><span>폰을 세워 <b>닫힌 방향으로 2초</b> 가만히 둡니다. 보정이 끝나야 전송을 시작합니다.</span></li>
+    <li><span>폰을 수직축으로 돌리면 닫힌 방향과의 각도(0~180°)를 보냅니다. 다시 누르면 재보정합니다.</span></li>
+  </ol>
   <button id="sensorBtn">센서 시작 &amp; 전송</button>
-  <p class="sub">시작 후 보정이 끝날 때까지 2초간 폰을 닫힌 방향으로 가만히 세워 두세요. 다시 누르면 재보정합니다.</p>
-  <div class="row" style="margin-top:10px"><span>수직축 방향 (alpha / 나침반)</span><span id="aV" class="val">–</span></div>
-  <div class="row"><span>창문 각도 (닫힘 = 0°)</span><span id="angleV" class="val">–</span></div>
-  <div class="row"><span>센서 상태</span><span id="sState" class="val">꺼짐</span></div>
-</div>
+  <div class="big-readout">
+    <span class="k">창문 각도<br>(닫힘 = 0°)</span>
+    <span id="angleV" class="val big">–</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="k">센서 상태</span><span id="sState" class="val">꺼짐</span></div>
+    <div class="stat"><span class="k">수직축 방향 (alpha / 나침반)</span><span id="aV" class="val">–</span></div>
+  </div>
+</section>
 
-<div class="card">
-  <b>② 센서 없이 슬라이더로 전송 (노트북·테스트용)</b>
-  <label style="margin-top:10px" for="sl">창문 각도 <span id="slV" class="val">0</span>°</label>
+<section class="card" aria-labelledby="p-slider">
+  <h2 class="group-title" id="p-slider"><span class="step">3</span>② 센서 없이 슬라이더로 전송<span class="tag">노트북·테스트</span></h2>
+  <label class="slider-label" for="sl"><span>창문 각도</span><span class="readout"><span id="slV" class="val">0</span>°</span></label>
   <input id="sl" type="range" min="0" max="180" value="0" step="1">
   <button id="autoBtn" class="gray">자동으로 왔다갔다 (10초 주기)</button>
-</div>
+  <p class="help">슬라이더나 자동을 쓰면 폰 센서 전송은 멈춥니다.</p>
+</section>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js"></script>
 <script>
