@@ -1,0 +1,12 @@
+# Local credentials, caches, and private agent notes
+*.local.*
+config.json
+config.json.*
+!config.example.json
+.env
+.env.*
+!.env.example
+*.key
+__pycache__/
+*.py[cod]
+PROJECT_CONTEXT.md

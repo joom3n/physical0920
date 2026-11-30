@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "device_id": "esp32-01",
+  "twin": true,
+  "rgb_pin": 48,
+  "mqtt": {
+    "host": "lc0cc95d.ala.asia-southeast1.emqxsl.com",
+    "port": 8883,
+    "client_id": "esp32-01-publisher",
+    "username": "",
+    "password": "",
+    "ca_file": "/certs/emqx-ca.crt",
+    "keepalive": 60,
+    "qos": 0,
+    "topics": {
+      "data": "khu/pcomp/5365/sensor",
+      "cmd": "khu/pcomp/5365/cmd",
+      "status": "device/esp32-01/status/mpu6050"
+    }
+  }
+}

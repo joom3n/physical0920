@@ -90,6 +90,18 @@
   <div class="row"><span class="k">지연(latency)</span><span class="v" id="latency">– ms</span></div>
   <div class="row"><span class="k">창문 각도</span><span class="v" id="windowAngle">0.0°</span></div>
   <div id="payload">아직 받은 값이 없습니다.</div>
+  <hr>
+  <h2>④ 과제 ② — 웹 창문 → 보드 RGB LED</h2>
+  <label>창문 제어 모드</label>
+  <select id="sourceMode">
+    <option value="sensor">① 센서 따라가기 (보드 → 웹)</option>
+    <option value="web">② 웹에서 조작 (웹 → 보드 LED)</option>
+  </select>
+  <label>웹 창문 각도: <span id="manualAngleValue">0</span>°</label>
+  <input id="manualAngle" type="range" min="0" max="90" step="1" value="0" disabled>
+  <div id="ledPreview" style="padding:8px;background:rgb(0,0,40);color:white">예상 LED: 파랑 (0°)</div>
+  <small>0° 파랑 → 45° 보라 → 90° 빨강. 값이 바뀔 때 최대 초당 5회 발행합니다.</small>
+  <div id="cmdState">센서 모드: 명령 발행 안 함</div>
 </div>
 
 <div id="상태">닫힘</div>
@@ -117,12 +129,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
+import { angleToRGB, createAnglePublisher } from './twin-led-control.mjs';
 
 /* =====================================================================
    ①  여기를 바꿔보세요 — 브로커·토픽 규약 (수업 공통, 폰·ESP32 와 같아야 합니다)
    ===================================================================== */
 // 브로커와 인증은 연결 패널에서 입력합니다. 비밀번호는 저장하지 않습니다.
 const 토픽센서 = id => `khu/pcomp/${id}/sensor`;          // 폰/ESP32 → 트윈
+const 토픽명령 = id => `khu/pcomp/${id}/cmd`;           // 트윈 → ESP32 LED
 
 /* =====================================================================
    ②  3D 장면 — 카메라·렌더러·Spark(스플랫 렌더러)·조명
@@ -283,6 +297,36 @@ renderer.setAnimationLoop(() => {
    ⑤  MQTT 구독 (twin-subscribe.html 과 동일)
    ===================================================================== */
 let client = null, 받은수 = 0, 시뮬 = null;
+let 연결준비 = false, 연결ID = '', 최근센서 = null;
+const 명령발행기 = createAnglePublisher({
+  isConnected: () => !!client?.connected && 연결준비 && $('sourceMode').value === 'web',
+  publish: (payload, done) => client.publish(토픽명령(연결ID), payload,
+    { qos: 0, retain: false }, done),
+  onState: text => { $('cmdState').textContent = text; },
+});
+function 웹각도반영() {
+  const angle = Number($('manualAngle').value);
+  $('manualAngleValue').textContent = angle;
+  const rgb = angleToRGB(angle);
+  $('ledPreview').style.background = `rgb(${rgb.map(v => Math.round(v * 255 / 40)).join(',')})`;
+  $('ledPreview').textContent = `예상 LED RGB: (${rgb.join(', ')}) / ${angle}°`;
+  센서반영({ windowAngle: angle });
+  명령발행기.send(angle);
+}
+$('manualAngle').addEventListener('input', 웹각도반영);
+$('sourceMode').addEventListener('change', () => {
+  명령발행기.reset();
+  const web = $('sourceMode').value === 'web';
+  $('manualAngle').disabled = !web;
+  $('mapMode').disabled = web;
+  $('simBtn').disabled = web;
+  if (시뮬) { clearInterval(시뮬); 시뮬 = null; $('simBtn').textContent = '폰 없이 테스트 (시뮬레이션)'; }
+  if (web) { $('mapMode').value = 'rotate'; 웹각도반영(); }
+  else {
+    $('cmdState').textContent = '센서 모드: 명령 발행 안 함';
+    if (최근센서) 센서반영(최근센서);
+  }
+});
 function 상태표시(t, cls) { $('connState').textContent = t; $('dot').className = 'dot ' + (cls || ''); }
 
 $('idInput').value = localStorage.getItem('khu_pcomp_id') || '5365';
@@ -296,10 +340,11 @@ $('connBtn').addEventListener('click', () => {
   const auth = username ? { username, password } : {};
   localStorage.setItem('khu_pcomp_id', id);
   if (client) client.end(true);
+  연결준비 = false; 연결ID = id; 명령발행기.reset();
   상태표시('연결 중…', '');
   client = mqtt.connect(broker, { ...auth,
     clientId: 'splat-twin-' + id + '-' + Math.random().toString(16).slice(2, 8),
-    reconnectPeriod: 2000, connectTimeout: 8000, clean: true });
+    reconnectPeriod: 2000, connectTimeout: 8000, clean: true, queueQoSZero: false });
   client.on('connect', () => {
     상태표시('구독 요청 중…', '');
     client.subscribe(토픽센서(id), (err, granted) => {
@@ -307,21 +352,25 @@ $('connBtn').addEventListener('click', () => {
         상태표시('구독 실패: 계정의 토픽 권한 확인', 'err'); return;
       }
       상태표시('연결·구독됨 ✔', 'on');
+      연결준비 = true;
+      if ($('sourceMode').value === 'web') 웹각도반영();
       $('connBtn').style.display = 'none'; $('disconnBtn').style.display = 'block';
     });
   });
-  client.on('reconnect', () => 상태표시('재연결 중…', ''));
+  client.on('reconnect', () => { 연결준비 = false; 명령발행기.reset(); 상태표시('재연결 중…', ''); });
   client.on('error', e => { 상태표시('오류: ' + e.message, 'err'); });
-  client.on('offline', () => 상태표시('연결 끊김 / 재접속 대기', 'err'));
+  client.on('offline', () => { 연결준비 = false; 명령발행기.reset(); 상태표시('연결 끊김 / 재접속 대기', 'err'); });
   client.on('message', (topic, payload) => {
     let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; }
     받은수++; $('count').textContent = 받은수;
     if (Number.isFinite(d.t)) $('latency').textContent = (Date.now() - d.t) + ' ms';
     $('payload').textContent = payload.toString();
-    센서반영(d);
+    최근센서 = d;
+    if ($('sourceMode').value === 'sensor') 센서반영(d);
   });
 });
 $('disconnBtn').addEventListener('click', () => {
+  연결준비 = false; 명령발행기.reset();
   if (client) client.end(true); client = null; 상태표시('끊김', '');
   $('connBtn').style.display = 'block'; $('disconnBtn').style.display = 'none';
 });
