@@ -72,6 +72,13 @@
   <button id="loadBtn">장면 불러오기</button>
 
   <h2>③ MQTT 연결</h2>
+  <label>브로커 WSS 주소 (보드와 같은 EMQX 배포)</label>
+  <input id="brokerInput" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
+  <label>MQTT 사용자 이름</label>
+  <input id="mqttUser" autocomplete="off">
+  <label>MQTT 비밀번호 (저장하지 않음)</label>
+  <input id="mqttPassword" type="password" autocomplete="off">
+  <small>EMQX에서 이 토픽의 구독 권한이 있는 계정을 입력하세요. 비밀번호는 GitHub에 넣지 마세요.</small>
   <label>폰/ESP32 에서 쓴 것과 같은 ID</label>
   <input id="idInput" class="id" maxlength="12" placeholder="예: 1234">
   <button id="connBtn">연결</button>
@@ -114,11 +121,7 @@ import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
 /* =====================================================================
    ①  여기를 바꿔보세요 — 브로커·토픽 규약 (수업 공통, 폰·ESP32 와 같아야 합니다)
    ===================================================================== */
-const BROKER = 'wss://broker.emqx.io:8084/mqtt';           // 공개 브로커 (인증 없음)
-// EMQX Cloud Serverless 를 쓰면 아래처럼 바꿉니다 (조교 ESP32 세션 참고)
-// const BROKER = 'wss://xxxx.ala.asia-southeast1.emqxsl.com:8084/mqtt';
-// const AUTH = { username: 'im2102', password: '…' };
-const AUTH = {};
+// 브로커와 인증은 연결 패널에서 입력합니다. 비밀번호는 저장하지 않습니다.
 const 토픽센서 = id => `khu/pcomp/${id}/sensor`;          // 폰/ESP32 → 트윈
 
 /* =====================================================================
@@ -282,24 +285,38 @@ renderer.setAnimationLoop(() => {
 let client = null, 받은수 = 0, 시뮬 = null;
 function 상태표시(t, cls) { $('connState').textContent = t; $('dot').className = 'dot ' + (cls || ''); }
 
-$('idInput').value = localStorage.getItem('khu_pcomp_id') || '';
+$('idInput').value = localStorage.getItem('khu_pcomp_id') || '5365';
 $('connBtn').addEventListener('click', () => {
   const id = $('idInput').value.trim();
   if (!id) { alert('폰과 같은 ID를 입력하세요'); return; }
+  const broker = $('brokerInput').value.trim();
+  if (!/^wss:\/\/.+\/mqtt$/.test(broker)) { alert('wss://호스트:포트/mqtt 주소를 확인하세요'); return; }
+  const username = $('mqttUser').value.trim();
+  const password = $('mqttPassword').value;
+  const auth = username ? { username, password } : {};
   localStorage.setItem('khu_pcomp_id', id);
   if (client) client.end(true);
   상태표시('연결 중…', '');
-  client = mqtt.connect(BROKER, { ...AUTH,
+  client = mqtt.connect(broker, { ...auth,
     clientId: 'splat-twin-' + id + '-' + Math.random().toString(16).slice(2, 8),
     reconnectPeriod: 2000, connectTimeout: 8000, clean: true });
-  client.on('connect', () => { 상태표시('연결됨 ✔', 'on'); client.subscribe(토픽센서(id));
-    $('connBtn').style.display = 'none'; $('disconnBtn').style.display = 'block'; });
+  client.on('connect', () => {
+    상태표시('구독 요청 중…', '');
+    client.subscribe(토픽센서(id), (err, granted) => {
+      if (err || !granted?.length || granted.some(g => g.qos === 128)) {
+        상태표시('구독 실패: 계정의 토픽 권한 확인', 'err'); return;
+      }
+      상태표시('연결·구독됨 ✔', 'on');
+      $('connBtn').style.display = 'none'; $('disconnBtn').style.display = 'block';
+    });
+  });
   client.on('reconnect', () => 상태표시('재연결 중…', ''));
   client.on('error', e => { 상태표시('오류: ' + e.message, 'err'); });
+  client.on('offline', () => 상태표시('연결 끊김 / 재접속 대기', 'err'));
   client.on('message', (topic, payload) => {
     let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; }
     받은수++; $('count').textContent = 받은수;
-    if (d.t) $('latency').textContent = (Date.now() - d.t) + ' ms';
+    if (Number.isFinite(d.t)) $('latency').textContent = (Date.now() - d.t) + ' ms';
     $('payload').textContent = payload.toString();
     센서반영(d);
   });
