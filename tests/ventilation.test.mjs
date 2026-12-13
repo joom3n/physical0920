@@ -7,27 +7,51 @@ const frame=(aqi,extra={})=>({kind:'environment',source:'esp32',t:1,aqi,eco2:120
 function feed(a,level,first,last){
   for(let t=first;t<=last;t+=1000)a.sample(frame(level),t);
 }
-test('30 seconds of moderate readings or an immediate poor reading recommends ventilation',()=>{
+test('only five uninterrupted minutes of AQI 3 yield a gentle suggestion',()=>{
   const a=new VentilationAdvisor();
-  a.confirm('off',0);feed(a,3,0,29000);
-  assert.equal(a.advice(29999,false).tone,'watch');
-  a.confirm('off',29999);
-  a.sample(frame(3),30000);
-  assert.match(a.advice(30000,false).detail,/켜보세요/);
-  assert.match(a.advice(30000,true).detail,/열려/);
-  assert.match(a.advice(30000,null).detail,/확인할 수 없어요/);
-  a.sample(frame(1),31000);a.sample(frame(4),32000);
-  assert.equal(a.advice(32000,false).tone,'warn');
+  feed(a,3,0,299000);
+  a.confirm('off',299000);
+  assert.equal(a.advice(299999,false).tone,'monitor');
+  assert.doesNotMatch(a.advice(299999,false).detail,/환기/);
+  a.sample(frame(3),300000);
+  assert.equal(a.advice(300000,false).tone,'watch');
+  assert.match(a.advice(300000,false).title,/가볍게/);
+  assert.match(a.advice(300000,true).detail,/열려/);
+  assert.match(a.advice(300000,null).title,/가볍게/);
   assert.equal(a.power,'off');
-  a.confirm(null,33000);
-  assert.match(a.advice(33000,false).detail,/장치 상태/);
+  a.confirm('on',300001);
+  assert.equal(a.advice(300001,false).tone,'run');
+});
+test('AQI 4 and 5 prompt immediately and never count toward five minutes of AQI 3',()=>{
+  for(const level of [4,5]){
+    const a=new VentilationAdvisor();
+    feed(a,3,0,299000);a.confirm('off',299000);
+    a.sample(frame(level),300000);
+    assert.equal(a.advice(300000,false).tone,'warn');
+    assert.match(a.advice(300000,false).detail,/켜보세요/);
+    assert.match(a.advice(300000,true).detail,/열려/);
+    assert.match(a.advice(300000,null).detail,/확인할 수 없어요/);
+    a.confirm(null,300001);
+    assert.match(a.advice(300001,false).detail,/장치 상태/);
+    a.sample(frame(3),301000);
+    assert.equal(a.advice(301000,false).tone,'monitor');
+  }
+});
+test('good readings, a new session or a five-second gap restart the moderate period',()=>{
+  for(const reset of ['good','session','gap']){
+    const a=new VentilationAdvisor();
+    feed(a,3,0,299000);
+    if(reset==='good') a.sample(frame(2),300000);
+    a.sample(frame(3,reset==='session'?{session_id:'next'}:{}),reset==='gap'?304000:301000);
+    assert.equal(a.advice(304000,null).tone,'monitor');
+  }
 });
 test('sensor gaps, invalid climate, warmup and disconnection reset the recommendation',()=>{
   const a=new VentilationAdvisor();
   feed(a,3,0,28000);
   assert.equal(a.advice(33000,false).tone,'wait');
   a.sample(frame(3),34000);
-  assert.equal(a.advice(34000,false).tone,'watch');
+  assert.equal(a.advice(34000,false).tone,'monitor');
   a.sample(frame(5,{climate_age_ms:4900}),35000);
   assert.equal(a.advice(35100,false).tone,'wait');
   a.sample(frame(5,{ens_status:'warmup'}),36000);

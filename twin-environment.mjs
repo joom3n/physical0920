@@ -1,4 +1,5 @@
 const AIR_TTL = 5000;
+const MODERATE_DELAY_MS = 5 * 60 * 1000;
 const CLIMATE_TTL = 5000;
 const levels = ['', '매우 좋음', '좋음', '보통', '나쁨', '매우 나쁨'];
 const states = { initializing:'초기 안정화 중', warmup:'예열 중', invalid:'측정값 오류',
@@ -104,7 +105,7 @@ export class VentilationAdvisor {
     }
     this.reading = {aqi:d.aqi, eco2:d.eco2, tvoc:d.tvoc, time:now, session_id:d.session_id,
       until:now+Math.min(AIR_TTL,CLIMATE_TTL-d.climate_age_ms)};
-    this.watchSince = d.aqi>=3 ? this.watchSince ?? now : null;
+    this.watchSince = d.aqi===3 ? this.watchSince ?? now : null;
     this.goodSince = d.aqi<=2 ? this.goodSince ?? now : null;
   }
 
@@ -149,20 +150,25 @@ export class VentilationAdvisor {
     const power=demo || now-this.lastPowerAt<30000 ? this.power : null;
     const response=(tone,title,detail)=>({tone,title,detail,power});
     if (!r) return response('wait','환기 판단을 기다리고 있어요','센서 연결과 측정 상태를 확인해 주세요.');
-    const needsAir=r.aqi>=4 || (r.aqi===3 && r.time-this.watchSince>=30000);
+    const poor=r.aqi>=4;
+    const sustainedModerate=r.aqi===3 && this.watchSince!==null && r.time-this.watchSince>=MODERATE_DELAY_MS;
     if (power==='on') {
       if (r.aqi<=2 && r.time-this.goodSince>=120000)
         return response('good','환기 장치를 끌까요?','최근 2분 동안 공기질이 계속 좋았어요.');
-      return response(needsAir?'warn':'run','환기 장치가 작동 중이에요',needsAir?
+      return response(poor?'warn':'run','환기 장치가 작동 중이에요',poor?
         '아직 공기질이 좋지 않아요. 오염원도 확인해 주세요.':
         '환기 전후 비교에서 측정값 변화를 확인하세요.');
     }
-    if (needsAir) {
+    if (poor) {
       const windowText=windowOpen===null?'창문 상태는 확인할 수 없어요.':windowOpen?'창문이 열려 있어요.':'창문이 닫혀 있어요.';
-      const action=power===null?'환기 장치 상태도 확인해 주세요.':windowOpen?'공기질 변화를 지켜보세요.':'환기 장치를 켜보세요.';
-      return response('warn', r.aqi>=4?'지금 환기가 필요해요':'환기를 권장해요',windowText+' '+action);
+      const action=power===null?'환기 장치 상태도 확인해 주세요.':windowOpen?'추가 환기를 권장해요.':'환기 장치를 켜보세요.';
+      return response('warn', r.aqi===5?'지금 환기가 필요해요':'지금 환기를 권장해요',windowText+' '+action);
     }
-    if (r.aqi===3) return response('watch','공기질이 보통이에요','보통이 30초간 이어지면 환기를 권장해요.');
+    if (sustainedModerate) {
+      return response('watch',windowOpen?'잠시 더 환기해 볼까요?':'가볍게 환기해 볼까요?',
+        windowOpen?'창문이 열려 있고 5분 이상 보통이 이어졌어요.':'공기질이 5분 이상 보통으로 유지됐어요.');
+    }
+    if (r.aqi===3) return response('monitor','공기질이 보통이에요','공기질 변화를 지켜보고 있어요.');
     return response('good','지금 공기질이 좋아요',power===null?'환기 장치 상태는 확인할 수 없어요.':'현재 상태를 유지해 주세요.');
   }
 }

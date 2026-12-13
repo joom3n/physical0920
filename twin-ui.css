@@ -721,7 +721,8 @@ html[data-theme=light] .room{
 /* 환기 추천과 최근 한 번의 전후 비교 */
 .room #advice{display:flex;gap:14px;align-items:center;padding:13px 20px;border-radius:21px;--accent:#79baff}
 .room #advice[data-tone=good]{--accent:#46d6bc}
-.room #advice:is([data-tone=warn],[data-tone=watch]){--accent:#ffb260}
+.room #advice[data-tone=watch]{--accent:#ffca73}
+.room #advice[data-tone=warn]{--accent:#ff8794}
 .room #advice[data-tone=wait]{--accent:#95a3b7}
 .room #advice i{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:16px;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .room #advice i svg{width:26px;height:26px}
@@ -748,7 +749,8 @@ html[data-theme=light] .room{
 html[data-theme=light] .room{
  & #advice{--accent:#2474d9}
  & #advice[data-tone=good]{--accent:#008673}
- & #advice:is([data-tone=warn],[data-tone=watch]){--accent:#bd5700}
+ & #advice[data-tone=watch]{--accent:#a56300}
+ & #advice[data-tone=warn]{--accent:#c82c46}
  & #advice[data-tone=wait]{--accent:#617691}
  & #adviceText{color:#536781}
  & #compare{background:#eaf3ff;color:#1763c5}
