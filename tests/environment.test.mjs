@@ -56,3 +56,32 @@ test('board clock skew, repeated frames and the separate climate age',t=>{
   assert.equal(get('airState').textContent,'환기 판단 불가');
   assert.equal(panel.accept({...sample,t:1,session_id:'b',seq:1}),false);
 });
+
+test('16-bit sequence wraps, tolerates a missing frame, and rejects duplicate or late packets',t=>{
+  t.mock.timers.enable({apis:['Date','setInterval'],now});
+  const dom={}, seen=[];
+  const panel=createEnvironmentPanel(id=>dom[id]??={dataset:{}},d=>seen.push(d.seq));
+  const send=seq=>panel.accept({...sample,seq,session_id:'a'});
+  for(const seq of [65534,65535,0,1])assert.equal(send(seq),true);
+  for(const seq of [1,0,65535,32769,65536,-1,1.5])assert.equal(send(seq),false);
+  assert.deepEqual(seen,[65534,65535,0,1]);
+  t.mock.timers.tick(4000);
+  assert.equal(send(65535),false);
+  t.mock.timers.tick(1000);
+  assert.equal(dom.airState.textContent,'환기 판단 불가');
+  assert.equal(panel.accept({...sample,seq:65534,session_id:'b'}),true);
+  assert.equal(panel.accept({...sample,seq:1,session_id:'b'}),true);
+});
+
+test('session elapsed time disambiguates a long outage and rejects delayed measurements',t=>{
+  t.mock.timers.enable({apis:['Date','setInterval'],now});
+  const panel=createEnvironmentPanel(()=>({dataset:{}}));
+  const send=(seq,elapsed_ms)=>panel.accept({...sample,seq,elapsed_ms,session_id:'long'});
+  assert.equal(send(65535,65535000),true);
+  assert.equal(send(0,65536000),true);
+  assert.equal(send(65535,65535000),false);
+  assert.equal(send(0,65537000),false);
+  assert.equal(send(40000,105536000),true);
+  assert.equal(send(40000,171072000),true);
+  assert.equal(send(40001,105537000),false);
+});

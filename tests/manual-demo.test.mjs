@@ -56,3 +56,15 @@ test('real disconnect during demo cannot revive stale sensor values on exit',t=>
   assert.equal(live[1][2],true);
   assert.equal($('eco2').textContent,625);
 });
+
+test('real graph keeps recording through rollover while demo is visible',t=>{
+  const {$,send,live}=start(t);
+  send(65535,610);
+  $('simBtn').onclick();
+  send(0,620);send(65535,999);send(0,888);
+  assert.equal($('eco2').textContent,1520);
+  send(1,630);
+  $('simBtn').onclick();
+  assert.deepEqual(live.map(p=>p[1]),[610,620,630]);
+  assert.equal($('eco2').textContent,630);
+});

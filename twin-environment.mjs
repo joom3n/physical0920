@@ -27,6 +27,24 @@ export function environmentView(d, now, received) {
   };
 }
 
+// ESP32는 16비트 순번을 쓰므로 65535 다음은 0이다.
+// 세션 경과 시간은 보드 내부에서만 비교한다. 화면의 유효시간은 수신 시계로 유지한다.
+const SEQ_MOD = 65536;
+const MIN_PUBLISH_MS = 500; // submission/main.py의 AirSensor.poll에서 보장하는 최소 간격
+function isNewReading(previous, next) {
+  if (next.seq !== undefined && (!Number.isInteger(next.seq) || next.seq<0 || next.seq>=SEQ_MOD)) return false;
+  if (!previous || previous.session_id !== next.session_id) return true;
+  if (previous.seq===undefined || next.seq===undefined) return next.t>=previous.t;
+  const distance=(next.seq-previous.seq+SEQ_MOD)%SEQ_MOD;
+  if (Number.isSafeInteger(next.elapsed_ms) && Number.isSafeInteger(previous.elapsed_ms)) {
+    const elapsed=next.elapsed_ms-previous.elapsed_ms;
+    if (elapsed<=0) return false;
+    // 긴 수신 공백은 보드 경과 시간으로 판별한다. 같은 순번은 온전히 한 바퀴 돈 경우만 가능하다.
+    if (distance===0 || distance>=SEQ_MOD/2) return elapsed>=(distance || SEQ_MOD)*MIN_PUBLISH_MS;
+  }
+  return distance>0 && distance<SEQ_MOD/2;
+}
+
 export function createEnvironmentPanel($, onSample=()=>{}, isVisible=()=>true) {
   let last, received, demo = false, stopped = false;
   function refresh() {
@@ -52,11 +70,7 @@ export function createEnvironmentPanel($, onSample=()=>{}, isVisible=()=>true) {
   function accept(d, simulation=false) {
     const now = Date.now();
     if (!environmentView(d, now, now)) return false;
-    // 같은 측정 세션의 중복 패킷과 뒤늦게 도착한 과거 패킷을 제외한다.
-    if (!simulation && last && last.session_id === d.session_id) {
-      const sequenced = Number.isInteger(last.seq) && Number.isInteger(d.seq);
-      if (sequenced ? d.seq <= last.seq : d.t < last.t) return false;
-    }
+    if (!simulation && !isNewReading(last,d)) return false;
     last = d; received = now; demo = simulation; stopped = false;
     onSample(d,now);
     refresh();
