@@ -89,7 +89,7 @@ button {
   cursor: pointer; touch-action: manipulation;
   transition: background-color .15s ease, border-color .15s ease, transform .06s ease, opacity .15s ease;
 }
-button:not(:disabled):hover { background: var(--primary-hover); }
+body:not(.room) button:not(:disabled):hover { background: var(--primary-hover); }
 button:not(:disabled):active { transform: translateY(1px); }
 button:disabled { opacity: .42; cursor: not-allowed; box-shadow: none; }
 button.gray { color: var(--text); background: var(--card-2); border-color: var(--line-strong); box-shadow: none; }
@@ -383,4 +383,426 @@ button.amber:not(:disabled):hover { background: rgba(255, 196, 107, .18); }
   .app-main { padding: 14px 12px 40px; }
   .card { padding: 14px; }
   .big-readout .big { font-size: 34px; }
+}
+
+/* 룸에어 대시보드 */
+html:has(.room),body.room{color-scheme:dark;background:#101013;color:#f5f6fa;overflow:auto;height:auto;margin:0}
+.room{font:500 15px/1.45 system-ui,-apple-system,"Malgun Gothic",sans-serif;letter-spacing:-.035em;--blue:#3182f6;--muted:#a5a7b1;--accent:#2379ed;--ok:#029b75;--amber:#ffe1a0;--err:#ffadb0}
+.room *{box-sizing:border-box}
+.room [hidden]{display:none}
+.room button,.room input{all:unset;box-sizing:border-box;font:inherit;letter-spacing:inherit}
+.room button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:14px;transition:background .18s,color .18s}
+.room button:hover:not(:disabled){filter:brightness(.95)}
+.room button:focus-visible,.room input:focus{outline:3px solid #80b9ff}
+.room button:disabled{cursor:default}
+.room svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.room h1,.room h2,.room p{margin:0;letter-spacing:-.04em;color:inherit}
+.room header{background:#101013}
+.room nav,.room main{width:min(1440px,94%);margin:auto;display:flex;align-items:center;gap:20px}
+.room nav{height:78px}
+.room h1,.room .row{display:flex;align-items:center;gap:11px}
+.room h1{font-size:23px;font-weight:850}
+.room i{display:grid;place-items:center;border-radius:13px;width:38px;height:38px;background:linear-gradient(140deg,#5ca7ff,#1466ef);color:white}
+.room i svg{width:26px;height:26px}
+.room .sub{padding-left:20px;border-left:1px solid #32333b;color:#a3a6af;font-weight:600}
+.room #simBtn{margin-left:auto;color:#d1d4dd;min-height:42px}
+.room .switch{background:#484b55;padding:3px;border-radius:24px;width:38px}
+.room .switch:before{content:'';display:block;width:17px;height:17px;border-radius:50%;background:white;transition:transform .2s}
+.room #simBtn[aria-pressed=true] .switch{background:var(--blue)}
+.room #simBtn[aria-pressed=true] .switch:before{transform:translateX(15px)}
+.room #settings,.room #fanRefresh,.room #dismiss{background:#2b2c33;padding:11px 15px;border-radius:13px;color:#d1d4dd}
+.room #dot{width:8px;height:8px;background:#9297a2;border-radius:50%}
+.room #dot.on{background:#00bc82}
+.room #dot.err{background:#f55}
+.room main{align-items:stretch;margin-block:24px;min-height:clamp(600px,calc(100dvh - 126px),950px)}
+.room .scene{flex:1;position:relative;min-width:0;isolation:isolate;background:#1c1d23;overflow:hidden;border-radius:26px}
+.room .scene canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.room #로딩{position:absolute;top:47%;width:100%;text-align:center;color:white;text-shadow:0 1px 5px #0008}
+.room .views,.room #resetView,.room .windowCard{position:absolute;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);background:#18191edb;box-shadow:0 4px 24px #1a27311a}
+.room .views{left:22px;top:22px;border-radius:15px;padding:4px;display:flex}
+.room .views button{padding:9px 16px;color:#c8cbd5;border-radius:12px}
+.room .views [aria-pressed=true]{color:white;background:var(--blue)}
+.room #resetView{right:22px;top:22px;width:46px;height:46px;border-radius:15px;color:#e3e6f1}
+.room .windowCard{inset:auto 22px 22px;display:flex;align-items:center;padding:20px 25px;gap:26px;border-radius:20px}
+.room .windowCard div+div{border-left:1px solid #ffffff20;padding-left:26px}
+.room small{display:block;color:var(--muted);font-size:13px;font-weight:600}
+.room .windowCard strong{display:block;margin-top:2px;font-size:clamp(21px,2vw,31px);letter-spacing:-.045em}
+.room #windowAngle,.room #fanState,.room a{color:#6caaff}
+.room #inputState{margin-left:auto;color:#b5bac8;font-size:13px;text-align:right;max-width:40%;word-break:keep-all}
+.room aside{display:flex;flex-direction:column;gap:18px;width:clamp(360px,32vw,465px)}
+.room .panel,.room dialog{background:#1c1d22;padding:clamp(21px,2vw,32px);border-radius:25px;box-shadow:inset 0 0 0 1px #ffffff06}
+.room .environment{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.room .row{justify-content:space-between}
+.room h2{font-size:21px;font-weight:800}
+.room .quality{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse 95% 115% at 48% 119%,#3899f8 0%,#1453ad 46%,#102953 79%,#17233a 100%);padding:22px 20px;border-radius:18px;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.room #airState{display:block;color:#f7faff;font-size:clamp(26px,2.35vw,37px);font-weight:800;word-break:keep-all}
+.room #airState[data-tone=bad]{color:var(--err)}
+.room #airState:is([data-tone=pending],[data-tone=mid]){color:var(--amber);font-size:20px}
+.room .gauge{position:relative;width:104px;text-align:center;height:61px;flex-shrink:0;padding-top:21px;line-height:1.1}
+.room .gauge svg{position:absolute;inset:0;width:100%;height:100%;stroke:none}
+.room #arc{stroke:#adceff77;stroke-dasharray:12 10;stroke-dashoffset:-.2}
+.room .gauge small{font-size:11px;letter-spacing:.05em}
+.room .gauge b{font-size:22px}
+.room .metrics{display:grid;grid-template-columns:1fr 1fr;gap:18px 8px;padding:0 5px;color:#adb2bf;font-size:15px}
+.room .metrics small{display:flex;align-items:center;gap:6px;font-size:14px}
+.room .metrics svg{color:#64a7ff;width:18px;height:18px}
+.room .metrics b{font-size:clamp(23px,2vw,31px);color:#f5f6fa;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.room #openSensors{padding-top:13px;border-top:1px solid #ffffff14;justify-content:space-between;color:#bbc0ce;font-size:13px}
+.room #openSensors span{font-size:23px;line-height:16px}
+.room .rotor{width:51px;height:51px;border-radius:18px;background:#213451}
+.room .rotor svg{fill:#70adff;stroke:none;width:34px;height:34px}
+@media(prefers-reduced-motion:no-preference){.room .ventilation.running .rotor svg{animation:fanSpin 2s linear infinite}}
+@keyframes fanSpin{to{transform:rotate(360deg)}}
+.room #fanRefresh,.room #dismiss{margin-left:auto;width:38px;height:38px;padding:0;border-radius:50%}
+.room #dismiss{font-size:24px}
+.room .actions{display:flex;gap:9px;margin:17px 0 12px}
+.room .actions button,.room form button{height:48px;background:linear-gradient(115deg,#519cff,#317ff7 60%);border-radius:14px;color:white;flex:1;font-size:16px}
+.room .actions button:disabled{background:#2b2c33;color:#9496a2}
+.room a{font-size:13px;font-weight:700}
+.room dialog{width:min(420px,92vw);border:0;color:#f5f6fa;margin:auto}
+.room dialog::backdrop{background:#03050a9e;backdrop-filter:blur(5px)}
+.room dialog p,.room summary{color:#b4b9c5;font-size:14px;margin:12px 0}
+.room .sources{padding:14px;background:#25262d;border-radius:14px;font-size:14px;line-height:2}
+.room label{display:block;font-size:13px;color:#b5bac8;font-weight:700;margin:12px 0}
+.room input{display:block;width:100%;padding:11px 14px;background:#2b2c33;border-radius:12px;color:#f5f6fa;margin-top:4px;font-size:16px}
+.room form button{width:100%}
+.room summary{cursor:pointer}
+@media(max-width:960px){.room .windowCard{flex-wrap:wrap;gap:8px 20px;padding:14px 20px}.room #inputState{width:100%;max-width:none;text-align:left}.room .sub{display:none}}
+@media(max-width:790px){
+.room nav,.room main{width:calc(100% - 28px);gap:12px}
+.room nav{height:64px}.room h1{font-size:18px;gap:6px}.room i{width:30px;height:30px;border-radius:10px}
+.room #settings{padding:9px}.room #connState{display:none}.room #simBtn{font-size:13px}
+.room main{flex-direction:column;margin:14px auto 26px}.room .scene{flex:none;height:clamp(350px,52svh,535px);border-radius:20px}
+.room aside{width:100%;gap:12px}.room .panel{border-radius:20px;padding:20px}
+.room .views{left:12px;top:12px}.room .views button{font-size:12px;padding:7px 11px}
+.room #resetView{right:12px;top:12px;width:39px;height:39px}
+.room .windowCard{inset:auto 12px 12px;border-radius:16px;gap:4px 20px;padding:10px 15px}
+.room #inputState{font-size:12px}.room .windowCard strong{font-size:20px;margin:0}
+.room .metrics{grid-template-columns:repeat(2,1fr)}
+}
+
+body.room{overflow:visible}
+.room #simBtn:hover,.room #openSensors:hover{color:#8bbbff}
+.room .views button[aria-pressed=false]:hover{background:#41434e}
+.room #settings{min-width:42px}
+.room #settings[aria-label]{cursor:pointer}
+.room .actions button:disabled{opacity:1}
+@media(min-width:791px) and (max-height:780px){
+  .room nav{height:68px}
+  .room main{margin-block:18px;min-height:calc(100dvh - 104px)}
+  .room .panel{padding:20px 23px}
+  .room .environment{gap:12px}
+}
+
+.room .quality::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.57;
+ background:radial-gradient(circle at 13% 82%,#8cf 1px,transparent 1.6px),
+ radial-gradient(circle at 38% 17%,#6af 1px,transparent 1.7px),
+ radial-gradient(circle at 56% 66%,#aef 1px,transparent 1.5px),
+ radial-gradient(circle at 90% 9%,#8bf 1px,transparent 1.7px),
+ radial-gradient(circle at 63% 27%,#aef 1px,transparent 1.6px),
+ radial-gradient(circle at 29% 60%,#8cf 1px,transparent 1.6px);
+ background-size:190px 95px,220px 114px,167px 91px,320px 110px,270px 135px,325px 152px}
+.room .quality small{color:#ccdef9}
+.room #airState{line-height:1.27;margin-top:4px;text-shadow:0 1px 12px #06173566}
+.room .windowCard small,.room #inputState{color:#c1c5d1}
+.room .windowCard,.room .views,.room #resetView{border:1px solid #ffffff16}
+.room .metrics small{color:#bdc1cd}
+.room .scene canvas{filter:brightness(.88) saturate(.9)}
+.room .metrics svg{width:22px;height:22px;padding:3px;border-radius:7px;background:#283958;color:#79baff}
+.room .gauge b{color:white}
+.room #fanSetup{color:#75acff}
+.room #settings{background:#222329}
+.room .actions button:not(:disabled):hover,.room form button:hover{filter:brightness(1.09)}
+.room #airState[data-tone=pending]{font-size:clamp(17px,1.48vw,22px)}
+@media(max-width:390px){.room .quality{padding:18px 14px}.room .gauge{width:92px}}
+
+/* 공통 테마 전환과 하늘색 기본 화면 */
+.room #theme{height:42px;width:42px;flex:none;border-radius:50%;background:#26272d;color:#f9de9b;margin-right:-10px}
+.room .moon,html[data-theme=light] .room .sun{display:none}
+html[data-theme=light] .room .moon{display:block}
+html[data-theme=light]:has(.room),html[data-theme=light] body.room{color-scheme:light;background:#e1f1ff;color:#192945}
+html[data-theme=light] body.room{
+ --muted:#607693;--amber:#954900;--err:#b52f45;
+ background:radial-gradient(ellipse 74% 90% at 92% 0%,#c9e8ff,transparent),linear-gradient(145deg,#d8eeff,#eaf5ff);
+ min-height:100dvh}
+html[data-theme=light] .room{
+ & header{background:transparent}
+ & .sub{color:#516b87;border-color:#bdd7ed}
+ & #settings,& #theme{background:#ffffffc9;color:#345c88}
+ & #simBtn,& #openSensors{color:#415e7e}
+ & .switch{background:#9ebddc}
+ & .panel,& dialog{color:#192945;background:#fff;box-shadow:0 6px 28px #3257870a}
+ & .quality{background:radial-gradient(ellipse at 48% 130%,#94d0ff,transparent 75%),linear-gradient(110deg,#e9f6ff,#d9edff)}
+ & .quality small,& .metrics small,& #inputState,& .windowCard small{color:#516c89}
+ & #airState{color:#1666d7;text-shadow:none}
+ & #airState[data-tone=bad]{color:var(--err)}
+ & #airState:is([data-tone=pending],[data-tone=mid]){color:var(--amber)}
+ & .gauge b,& .metrics b{color:#192945}
+ & #arc{stroke:#a2c3e9}
+ & .metrics{color:#697f96}
+ & .metrics svg,& .rotor{background:#e6f3ff;color:#2274e7}
+ & .rotor svg{fill:#3182f6}
+ & #openSensors{border-color:#e3edf6}
+ & .views,& #resetView,& .windowCard{background:#ffffffee;color:#233854}
+ & .views button[aria-pressed=false]{color:#496583}
+ & .views button[aria-pressed=false]:hover{background:#e5effb}
+ & .windowCard div+div{border-color:#d3e0ef}
+ & #windowAngle,& #fanState,& #fanSetup{color:#196edc}
+ & .scene canvas{filter:none}
+ & #fanRefresh,& #dismiss,& .actions button:disabled,& input,& .sources{background:#eef4fa;color:#4c6281}
+ & dialog p,& label,& summary{color:#536c88}
+ & #gear g{fill:white}
+}
+@media(max-width:790px){.room nav{gap:7px}.room #theme{width:37px;height:37px;margin-right:0}}
+@media(max-width:360px){.room h1{font-size:16px}.room h1 i{display:none}.room #settings{padding:7px}}
+
+/* 큰 화면과 휴대폰 미리보기 */
+.room header{padding:10px 0 0}
+.room nav{width:min(1540px,97%);background:#1c1d22;padding:0 20px;height:64px;border-radius:22px;gap:14px;box-shadow:0 3px 14px #23467510}
+.room h1{font-size:22px}
+.room #preview{margin-left:auto;background:#233856;color:#94caff;padding:10px 18px;border-radius:30px}
+.room #preview[aria-pressed=false]{background:#8b9cb820;color:#71869f}
+.room #simBtn{margin-left:0}
+.room #linkStatus{color:#aab8ca}
+.room #theme{margin-right:0}
+.room main{width:min(1520px,95%);gap:clamp(22px,3vw,62px);margin:18px auto;align-items:stretch;min-height:0;height:clamp(618px,calc(100dvh - 110px),900px)}
+.room .leftPane{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
+.room .scene{border:2px solid #ffffff66}
+.room .views{top:14px;left:14px}
+.room #resetView{top:14px;right:14px}
+.room .windowCard{inset:auto auto 14px 14px;gap:12px;padding:11px 16px;border-radius:16px;max-width:calc(100% - 80px)}
+.room .windowCard strong{font-size:19px}
+.room .windowCard div+div{padding-left:12px}
+.room .windowCard small,.room #inputState{font-size:11px}
+.room #full{position:absolute;bottom:14px;right:14px;width:42px;height:42px;color:#192945;background:#fffffff0;border-radius:13px}
+.room.bigScene .scene{position:fixed;inset:0;z-index:100;border-radius:0}
+.room #history{height:29%;padding:15px 22px;display:flex;flex-direction:column;gap:4px}
+.room #history h2{display:flex;align-items:center;gap:9px;font-size:20px}
+.room #history h2 svg{color:#3182f6;width:27px;height:27px}
+.room #range{width:auto;font:inherit;font-size:13px;font-weight:650;color:inherit;margin:0;background-color:transparent;border:1px solid #98a4b64d;border-radius:12px;padding:6px 10px;appearance:auto}
+.room #plot{flex:1;position:relative;min-height:0}
+.room #trend{position:absolute;inset:0;width:100%;height:100%}
+.room #empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#242834;padding:6px 12px;border-radius:8px;white-space:nowrap}
+.room #chartDialog{width:min(800px,96vw);padding:0}
+.room #chartDialog #history{height:310px;padding-top:6px}
+.room #chartDialog form{display:flex;justify-content:end}
+.room #chartDialog form button{width:40px;background:transparent;color:inherit;height:40px;font-size:24px}
+.room #device{--pad:clamp(11px,1.2vw,20px);position:relative;align-self:center;flex:none;width:clamp(316px,min(30vw,calc(48dvh - 48px)),423px);height:100%;max-height:916px;background:#15161b;color:#f4f6fc;border:7px solid #0b0b0c;outline:2px solid #69717c;border-radius:clamp(39px,4vw,58px);box-shadow:0 0 0 4px #15171b,0 20px 34px #183a6040,inset 0 0 0 1px #ffffff20;gap:0;padding:0 var(--pad);justify-content:space-evenly;overflow:hidden;margin-inline:7px}
+.room #device:after{content:'';display:block;align-self:center;width:34%;height:4px;background:currentColor;border-radius:8px;margin-bottom:2px}
+.room .phoneTop,.room .phoneHead{display:flex;align-items:center;justify-content:space-between}
+.room .phoneTop{height:29px;padding:0 6%;position:relative;font-size:13px;font-weight:750}
+.room .phoneTop i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30%;height:25px;border-radius:40px;background:#040406;box-shadow:inset -10px 1px 12px #000}
+.room .phoneTop i:after{content:'';position:absolute;right:9px;width:8px;height:8px;background:#151931;border-radius:50%}
+.room .phoneTop svg{width:48px}
+.room .phoneHead{padding:0 5px}
+.room .phoneHead h2{font-size:clamp(22px,3.2vh,30px)}
+.room #phoneStatus{color:#388af9}
+.room #phoneStatus:before{content:'●';font-size:10px;margin-right:5px}
+.room #mirror{width:100%;height:21%;object-fit:cover;border-radius:17px;display:block}
+.room #device .panel{background:none;box-shadow:none;padding:0;border-radius:0;flex:none;color:inherit}
+.room #device .environment{gap:8px}
+.room #device .quality{padding:9px 12px;gap:7px;justify-content:flex-start;border-radius:15px}
+.room #device .quality>div{display:flex;align-items:center;gap:5px}
+.room #device .quality .breeze{color:#56a2ff;width:29px;height:29px;flex:none}
+.room #device .quality small,.room #device #airState{font-size:clamp(14px,1.1vw,18px);font-weight:800;margin:0;color:inherit}
+.room #device #airState[data-tone=bad]{color:#e64957}
+.room #device #airState[data-tone=pending]{color:#da870a;font-size:14px}
+.room #device .quality .gauge{width:auto;height:auto;margin-left:auto;background:#3182f628;padding:6px 9px;border-radius:24px;gap:3px}
+.room #device .gauge svg{display:none}
+.room #device .gauge small,.room #device .gauge b{font-size:13px;color:#4094ff}
+.room #device .metrics{gap:8px;padding:0;font-size:13px}
+.room #device .metrics>div{position:relative;border:1px solid #98a4b64a;border-radius:13px;padding:8px 4px 8px 35px;line-height:1.25}
+.room #device .metrics small{font-size:12px}
+.room #device .metrics b{font-size:clamp(19px,2.8vh,26px)}
+.room #device .metrics svg{position:absolute;left:8px;top:calc(50% - 11px);padding:1px;background:transparent}
+.room #device #openSensors{padding:0 4px;border:0}
+.room #airTime{font-size:11px}
+.room #device .ventilation{border:1px solid #98a4b64a;padding:10px 12px;border-radius:16px}
+.room #device .ventilation h2{font-size:16px}
+.room #device .ventilation .row{gap:8px}
+.room #device .ventilation .row>div{display:flex;align-items:center;gap:9px}
+.room #device #fanState{font-size:12px}
+.room #device .rotor,.room #device #fanRefresh{width:30px;height:30px;border-radius:10px}
+.room #device .rotor svg{width:25px;height:25px}
+.room #device .actions{margin:8px 0 5px}
+.room #device .actions button{height:35px;font-size:14px;border-radius:10px}
+.room #device #fanNote,.room #device #fanSetup{font-size:11px}
+.room .phoneTabs{display:flex;justify-content:space-around;border-top:1px solid #98a4b638;padding:8px 0 1px}
+.room .phoneTabs button{flex-direction:column;gap:2px;font-size:11px;color:#909ab0;min-width:55px}
+.room .phoneTabs #home{color:#3182f6}
+.room .phoneTabs #home svg{fill:currentColor}
+html[data-theme=light] .room nav,html[data-theme=light] .room #device,html[data-theme=light] .room #empty{background:#fff;color:#152134}
+html[data-theme=light] .room #linkStatus{color:#43546d}
+html[data-theme=light] .room #preview[aria-pressed=true]{background:#dcedff;color:#1464bf}
+html[data-theme=light] .room #settings,html[data-theme=light] .room #theme{background:#f2f6fa}
+html[data-theme=light] .room #device .gauge :is(small,b){color:#1064bd}
+.room.noPhone #device{display:none}
+@media(max-width:960px){
+.room nav{gap:8px;padding:0 10px}
+.room h1{font-size:18px}
+.room .windowCard{width:auto;flex-wrap:nowrap}
+.room #inputState{width:auto;max-width:110px}
+.room #preview{padding:9px;font-size:12px}
+.room #history h2 small{display:none}
+}
+@media(max-width:790px){
+.room header{padding:0}
+.room nav{width:100%;border-radius:0;gap:8px;height:60px}
+.room #preview,.room #linkStatus,.room #device .phoneTop,.room #mirror,.room #device:after,.room .phoneTabs{display:none}
+.room h1{font-size:16px}.room h1 i{display:none}.room #simBtn{margin-left:auto;font-size:12px;gap:4px}
+.room #settings,.room #theme{width:32px;min-width:32px;height:32px;padding:4px}
+.room main{width:94%;height:auto;margin:12px auto;gap:12px}
+.room .leftPane{display:contents}
+.room .scene{flex:none;height:clamp(290px,44svh,430px)}
+.room #device,.room.noPhone #device{display:flex;border:0;outline:none;box-shadow:none;margin:0;width:100%;padding:16px;gap:12px;height:auto;border-radius:22px}
+.room #history{order:3;height:211px;padding:15px}
+.room #history h2{font-size:17px}
+.room .windowCard{gap:8px;padding:8px 12px}
+.room .windowCard strong{font-size:16px;white-space:nowrap}
+.room #inputState{max-width:78px}
+.room #device .actions button{height:42px}
+}
+@media(min-width:791px) and (max-height:800px){
+.room #device .metrics>div{padding-block:6px}
+.room #device .quality{padding-block:7px}
+.room #device .environment{gap:6px}
+.room #device .ventilation{padding:7px 10px}
+.room #mirror{height:20%}
+}
+
+.room #range{background-image:none;min-height:32px;height:34px;padding:4px 10px}
+
+/* 측정 상태와 기록 범위 */
+.room #periodNote{margin-left:auto;margin-right:12px;font-size:12px;color:#9fadbf}
+.room #history h2 small{font-size:13px;font-weight:550;margin-left:3px}
+.room #phoneStatus{font-weight:650;font-size:12px}
+.room #phoneStatus[data-state=live]{color:#49dfbf}
+.room #phoneStatus[data-state=waiting]{color:#9faabd}
+.room #device .metrics>div{background:#ffffff05;border-color:#94a3b835}
+.room #device .metrics small{font-size:13px;font-weight:550}
+.room #device .metrics b{letter-spacing:-.025em}
+.room #device .metrics svg{width:23px;height:23px}
+.room #device .metrics>div:nth-child(2) svg{color:#38bdf8}
+.room #device .metrics>div:nth-child(4) svg{color:#9386ff;stroke:none}
+.room #device .quality{--signal:#83c3ff;background:linear-gradient(115deg,#1d3358,#162b4a);border-radius:14px}
+.room #device .quality:before{display:none}
+.room #device .quality:has([data-tone=bad]){--signal:#ff8794;background:#42232d}
+.room #device .quality:has([data-tone=mid]){--signal:#ffca73;background:#392e20}
+.room #device .quality:has([data-tone=pending],[data-tone=idle]){--signal:#b0bbcc;background:#282e39}
+.room #device .quality :is(.breeze,#airState,.gauge small,.gauge b){color:var(--signal)}
+.room #device .quality .gauge{background:color-mix(in srgb,var(--signal) 12%,transparent)}
+.room #device .quality #airState{font-size:16px}
+.room #device .quality #airState[data-tone=pending]{font-size:13px}
+.room #airTime{font-variant-numeric:tabular-nums;font-size:12px}
+html[data-theme=light] .room{
+ & #device .metrics>div{background:#f7faff;border-color:#e4edf7}
+ & #device .metrics>div:nth-child(2) svg{color:#0284c7}
+ & #device .metrics>div:nth-child(4) svg{color:#7057d6}
+ & #periodNote,& #phoneStatus[data-state=waiting]{color:#576981}
+ & #phoneStatus[data-state=live]{color:#00795d}
+ & #device .quality{--signal:#145fc0;background:linear-gradient(105deg,#eaf5ff,#d9edff)}
+ & #device .quality:has([data-tone=bad]){--signal:#b21d3d;background:#ffebef}
+ & #device .quality:has([data-tone=mid]){--signal:#945000;background:#fff3d9}
+ & #device .quality:has([data-tone=pending],[data-tone=idle]){--signal:#53647c;background:#eef2f7}
+ & #device .quality .gauge :is(small,b){color:var(--signal)}
+}
+@media(max-width:1050px){.room #periodNote{display:none}}
+@media(max-width:790px){
+ .room #history h2 small{display:inline;font-size:11px}
+ .room #device .metrics>div{padding-block:11px}
+ .room #device .metrics b{font-size:23px}
+ .room #device .quality{padding-block:13px}
+ .room #range{font-size:12px;padding:3px 6px}
+}
+@media(max-width:405px){.room #history h2 svg{display:none}.room #history h2{gap:3px;font-size:15px}}
+@media(max-width:355px){.room #history h2 small{display:none}.room #device .metrics b{font-size:19px}}
+.room #device .metrics>div:nth-child(4) svg circle{fill:currentColor;stroke:none}
+
+/* 환기 추천과 최근 한 번의 전후 비교 */
+.room #advice{display:flex;gap:14px;align-items:center;padding:13px 20px;border-radius:21px;--accent:#79baff}
+.room #advice[data-tone=good]{--accent:#46d6bc}
+.room #advice:is([data-tone=warn],[data-tone=watch]){--accent:#ffb260}
+.room #advice[data-tone=wait]{--accent:#95a3b7}
+.room #advice i{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:16px;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.room #advice i svg{width:26px;height:26px}
+.room #advice strong{display:block;font-size:17px;letter-spacing:-.035em;line-height:1.35}
+.room #advice small{display:block;font-size:13px;line-height:1.4;letter-spacing:-.02em}
+.room #adviceText{color:#b6c2d3;margin-top:3px;word-break:keep-all}
+.room #compare{display:grid;grid-template-columns:1fr 15px;margin-left:auto;gap:1px 5px;background:#2a3c56;color:#96c6ff;padding:11px 14px;border-radius:14px;flex:none;white-space:nowrap}
+.room #compare svg{width:16px;height:16px;grid-column:2;grid-row:1/3}
+.room #compare small{font-size:12px;font-weight:550;grid-column:1}
+.room #delta:empty{display:none}
+.room #comparison{width:min(475px,94vw);padding:24px;line-height:1.55;word-break:keep-all}
+.room #comparison h2{font-size:21px}
+.room #closeCompare{border-radius:50%;width:34px;height:34px;font-size:22px;background:#8fa0b625;color:inherit}
+.room #resultText{border-radius:15px;padding:14px 16px;background:#3383f61a;font-weight:700;font-size:16px}
+.room #comparison table{border-collapse:collapse;width:100%;margin:12px 0;font-variant-numeric:tabular-nums}
+.room #comparison :is(td,th){padding:11px 2px;text-align:right;font-size:15px;border-bottom:1px solid #8fa0b630}
+.room #comparison th:first-child{text-align:left}
+.room #comparison thead th,.room #comparison th small{font-size:12px;opacity:.77}
+.room #comparison td:last-child{font-weight:700}
+.room #comparison td[data-sign=lower]{color:#52dfc0}
+.room #comparison td[data-sign=higher]{color:#ff9e81}
+.room #comparison :is(p,summary){font-size:13px}
+.room #comparison summary{cursor:pointer;margin-bottom:0}
+html[data-theme=light] .room{
+ & #advice{--accent:#2474d9}
+ & #advice[data-tone=good]{--accent:#008673}
+ & #advice:is([data-tone=warn],[data-tone=watch]){--accent:#bd5700}
+ & #advice[data-tone=wait]{--accent:#617691}
+ & #adviceText{color:#536781}
+ & #compare{background:#eaf3ff;color:#1763c5}
+ & #comparison td[data-sign=lower]{color:#007761}
+ & #comparison td[data-sign=higher]{color:#b74319}
+}
+@media(min-width:791px) and (max-width:1040px){
+ .room #advice{padding:11px 13px;gap:9px}
+ .room #advice i{display:none}
+ .room #advice strong{font-size:15px}
+ .room #advice small{font-size:12px}
+ .room #compare{font-size:13px;padding:9px}
+}
+@media(max-width:790px){
+ .room #advice{padding:16px;display:grid;grid-template-columns:36px 1fr;gap:12px}
+ .room #advice i{width:36px;height:36px;border-radius:12px}
+ .room #advice strong{font-size:16px}
+ .room #compare{grid-column:1/-1;width:100%;display:flex;gap:8px}
+ .room #comparison{padding:18px}
+ .room #comparison :is(td,th){font-size:13px}
+}
+
+/* 수동 체험용 조작 패널 */
+.room #demoPanel:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(80px,1fr)) minmax(132px,.8fr) auto;gap:clamp(14px,2.4vw,40px);align-items:center;width:min(1520px,95%);margin:14px auto 0;padding:12px 22px;border-radius:20px}
+.room #demoPanel label{margin:0;color:inherit;font-size:13px;min-width:0}
+.room #demoPanel output{float:right;color:#83baff;font-variant-numeric:tabular-nums}
+.room #demoPanel input[type=range]{appearance:auto;display:block;cursor:pointer;width:100%;height:22px;margin:7px 0 0;padding:0;accent-color:#3182f6;background:transparent;box-shadow:none}
+.room #simAQI{display:block;width:100%;font:inherit;font-size:14px;background-color:transparent;color:inherit;padding:6px 10px;margin:4px 0 0;border:1px solid #8b9bb854;border-radius:10px}
+.room #simAQI option{color:CanvasText;background:Canvas}
+.room .simTools{display:grid;grid-template-columns:1.3fr 1fr;gap:5px 7px}
+.room .simTools button{background:#8295b327;padding:9px 10px;font-size:13px;border-radius:10px}
+.room #simPause{color:#a6ceff;background:#3485ff29}
+.room #simPause[aria-pressed=true]{color:white;background:#2475df}
+.room #simHint{grid-column:1/-1;text-align:center;font-size:11px;opacity:.85}
+html[data-theme=light] .room #demoPanel output,html[data-theme=light] .room #simPause[aria-pressed=false]{color:#125dbb}
+.room #demoPanel:not([hidden]) ~ main{height:clamp(618px,calc(100dvh - 207px),900px);margin-top:12px}
+.room:has(#demoPanel:not([hidden])) #linkStatus{display:none}
+@media(max-width:960px){
+ .room #demoPanel:not([hidden]){gap:12px;padding:12px}
+}
+@media(max-width:790px){
+ .room #demoPanel:not([hidden]){grid-template-columns:1fr 1fr;width:94%;padding:14px 16px;gap:10px 20px}
+ .room .simTools{grid-column:1/-1}
+ .room #demoPanel:not([hidden]) ~ main{height:auto}
+}
+.room #backgroundCount{font-size:13px;color:#6edac7;font-weight:650;white-space:nowrap}
+html[data-theme=light] .room #backgroundCount{color:#087261}
+@media(max-width:960px){.room #backgroundCount{display:none}}
+@media(min-width:791px) and (max-height:830px){
+ .room #demoPanel:not([hidden]){margin-top:8px;padding-block:8px}
+ .room #demoPanel:not([hidden]) ~ main{margin:8px auto;height:clamp(525px,calc(100dvh - 184px),640px)}
+ .room #demoPanel:not([hidden]) ~ main #mirror{height:clamp(64px,calc(100dvh - 652px),118px)}
+ .room #demoPanel:not([hidden]) ~ main #history{height:31%;padding-block:9px}
+ .room #demoPanel:not([hidden]) ~ main .leftPane{gap:9px}
+ .room #demoPanel:not([hidden]) ~ main #device{--pad:12px}
+ .room #demoPanel:not([hidden]) ~ main .phoneTabs{padding-top:4px}
 }

@@ -33,7 +33,7 @@ function loadPage(name) {
   const script = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).join('\n');
   vm.runInContext(script, context, { filename: name });
-  return { elements, connections, intervals, storage, alerts,
+  return { elements, connections, intervals, storage, alerts, context,
     click: id => elements.get(id).handlers.click(),
     input: id => elements.get(id).handlers.input(),
   };
@@ -94,4 +94,16 @@ test('control simulation is rate limited and emits a valid window angle', () => 
   page.intervals[0].callback();
   const angle = client.messages.at(-1).payload.windowAngle;
   assert.ok(angle >= 0 && angle <= 90);
+});
+
+test('phone publisher stops repeating the last angle when orientation events stop',()=>{
+  const p=loadPage('phone-publish.html');
+  p.click('connectBtn');
+  const client=p.connections[0];client.connected=true;
+  let now=500; p.context.Date={now:()=>now};
+  vm.runInContext('sensorActive=true; closedHeading=0; onOrient({alpha:42})',p.context);
+  p.intervals[0].callback(); assert.equal(client.messages.length,1);
+  now+=5000; p.intervals[0].callback();assert.equal(client.messages.length,1);
+  vm.runInContext('onOrient({alpha:34})',p.context);
+  p.intervals[0].callback(); assert.equal(client.messages.at(-1).payload.windowAngle,34);
 });

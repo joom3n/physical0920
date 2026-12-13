@@ -3,150 +3,153 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>창문 디지털 트윈 — 3D 장면 · MQTT</title>
-<meta name="theme-color" content="#090d12">
-<!-- 첫 화면 깜빡임 방지용 최소 스타일. 나머지 디자인은 twin-ui.css (로컬 파일, 외부 요청 없음) -->
-<style>
-  html, body { margin:0; height:100%; overflow:hidden; background:#090d12; color:#e9eff7;
-    font-family: system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-</style>
+<meta name="theme-color" content="#e1f1ff">
+<script>
+try { if (localStorage.getItem('room-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}
+</script>
+<title>룸에어 · 내 방 디지털 트윈</title>
 <link rel="stylesheet" href="./twin-ui.css">
 </head>
-<body class="page-twin">
+<body class="room">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="wind" viewBox="0 0 24 24"><path d="M2 8h10a3 3 0 1 0-3-3M1 12h18a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/><g fill="#2b2c33"><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></g></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6"/></symbol>
+<symbol id="fan" viewBox="0 0 48 48"><circle cx="24" cy="24" r="4"/><path id="blade" d="M20 18Q10 3 25 3C39 3 34 15 27 18Q24 16 20 18"/><use href="#blade" transform="rotate(90 24 24)"/><use href="#blade" transform="rotate(180 24 24)"/><use href="#blade" transform="rotate(270 24 24)"/></symbol>
+</defs></svg>
+<header><nav>
+<h1><i><svg><use href="#wind"/></svg></i>내 방 디지털 트윈</h1>
+<button id="linkStatus"><span id="dot"></span><span id="connState">센서 연결</span></button>
+<small id="backgroundCount" hidden></small>
+<button id="preview" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>모바일 미리보기</button>
+<button id="simBtn" aria-label="시뮬레이션" aria-controls="demoPanel" aria-pressed="false">시뮬레이션<span class="switch"></span></button>
+<button id="theme" type="button" aria-label="다크 모드로 전환" title="다크 모드로 전환">
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg>
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+</button>
+<button id="settings" aria-label="센서 연결 설정"><svg><use href="#gear"/></svg></button>
+</nav></header>
+<section id="demoPanel" class="panel" aria-label="시뮬레이션 조작" hidden>
+  <label for="simAngle">창문 각도 <output id="simAngleValue">45°</output>
+    <input id="simAngle" type="range" min="0" max="90" step="1" value="45">
+  </label>
+  <label for="simTemp">온도 <output id="simTempValue">24°C</output>
+    <input id="simTemp" type="range" min="5" max="40" step="0.5" value="24">
+  </label>
+  <label for="simHumidity">습도 <output id="simHumidityValue">48%</output>
+    <input id="simHumidity" type="range" min="10" max="95" step="1" value="48">
+  </label>
+  <label for="simAQI">공기질
+    <select id="simAQI">
+      <option value="1">1 · 매우 좋음</option><option value="2">2 · 좋음</option>
+      <option value="3">3 · 보통</option><option value="4" selected>4 · 나쁨</option><option value="5">5 · 매우 나쁨</option>
+    </select>
+  </label>
+  <div class="simTools"><button id="simPause" aria-pressed="false">수신 중단</button><button id="simReset">초기화</button>
+  <small id="simHint" role="status">가상 장치 켜기 → 공기질 변경 → 끄기</small></div>
+</section>
+<main>
+<div class="leftPane">
+<section class="scene" id="scene" aria-label="내 방 3D 디지털 트윈">
+<div id="로딩">내 방을 불러오고 있어요</div>
+<div class="views"><button id="focusWindow" aria-pressed="true">창문 중심</button><button id="wideRoom" aria-pressed="false">방 전체</button></div>
+<button id="resetView" aria-label="시점 초기화" title="시점 초기화"><svg><use href="#refresh"/></svg></button>
+<button id="full" title="3D 공간 확대" aria-label="3D 공간 확대"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+<div class="windowCard">
+<div><small id="windowLabel">창문 상태</small><strong id="상태" role="status">확인 불가</strong></div>
+<div><small>열림 각도</small><strong id="windowAngle">—</strong></div>
+<span id="inputState">공기계 수신 대기</span>
+</div>
+</section>
+<section id="advice" class="panel" aria-label="환기 안내">
+<i><svg><use href="#fan"/></svg></i>
+<div><strong id="adviceTitle" role="status">환기 판단 대기</strong><small id="adviceText">공기질 측정값을 기다리고 있어요.</small></div>
+<button id="compare" aria-haspopup="dialog"><span>환기 전후 비교</span><small id="delta"></small><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+</section>
+<section id="history" class="panel">
+<div class="row"><h2><svg><use href="#wind"/></svg>공기질 변화 <small>추정 CO₂ · ppm</small></h2>
+<span id="periodNote"></span><select id="range" aria-label="기록 기간"><option value="10">최근 10분</option><option value="30">최근 30분</option><option value="60" selected>최근 1시간</option></select></div>
+<div id="plot"><canvas id="trend" role="img" aria-label="추정 이산화탄소 변화"></canvas><small id="empty">센서를 연결하면 기록이 시작돼요</small></div>
+</section></div>
+<aside id="device">
+<div class="phoneTop"><time id="phoneTime"></time><i></i><svg viewBox="0 0 54 16"><path d="M1 13v-2m4 2V8m4 5V5m4 8V2M19 6q6-6 12 0m-10 3q4-4 8 0m-6 3q2-2 4 0"/><rect x="36" y="4" width="15" height="9" rx="2"/><path d="M39 8.5h9" stroke-width="4"/></svg></div>
+<div class="phoneHead row"><h2>내 방</h2><small id="phoneStatus">연결 대기</small></div>
+<canvas id="mirror" width="640" height="288" aria-label="현재 3D 공간 미리보기"></canvas>
+<section class="panel environment">
 
-<!-- 위쪽: 제목·다른 페이지 링크(왼쪽) + 현재 상태 HUD(오른쪽). 빈 공간은 3D 조작이 통과합니다. -->
-<header id="안내" class="topbar">
-  <div class="topbar-left">
-    <div class="brand glass">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <div class="brand-text">
-        <h1>창문 디지털 트윈</h1>
-        <p>MQTT로 받은 창문 각도를 스캔한 내 방 3D 장면에 실시간 반영</p>
-      </div>
-    </div>
-  </div>
-
-  <section class="hud glass" aria-label="현재 창문 상태">
-    <div class="hud-cell">
-      <span class="hud-label">창문</span>
-      <div id="상태" class="hud-state">닫힘</div>
-    </div>
-    <div class="hud-cell">
-      <span class="hud-label">각도</span>
-      <span id="windowAngle" class="hud-angle">0.0°</span>
-    </div>
-    <div class="hud-conn" aria-live="polite"><span class="dot" id="dot"></span><span id="connState">대기 중</span></div>
-  </section>
-</header>
-
-<!-- 왼쪽(모바일은 아래쪽) 제어 패널. 머리글을 눌러 접으면 3D 장면이 넓게 보입니다. -->
-<aside id="패널" class="dock glass" aria-label="제어 패널">
-  <details class="dock-details" open>
-    <summary class="dock-toggle"><span>제어 패널</span><span class="dock-sub when-open">접기</span><span class="dock-sub when-closed">펼치기</span></summary>
-    <div class="dock-body">
-
-      <section class="group" aria-labelledby="g-conn">
-        <h2 class="group-title" id="g-conn"><span class="step">1</span>MQTT 연결</h2>
-        <label for="idInput">기기 ID (폰·보드·제어판과 같게)</label>
-        <input id="idInput" class="id" maxlength="12" placeholder="예: 1234">
-        <label for="mqttUser">MQTT 사용자 이름</label>
-        <input id="mqttUser" autocomplete="off">
-        <label for="mqttPassword">MQTT 비밀번호 (저장하지 않음)</label>
-        <input id="mqttPassword" type="password" autocomplete="off">
-        <p class="help">EMQX에서 이 토픽의 구독 권한이 있는 계정을 입력하세요. 비밀번호는 GitHub에 넣지 마세요.</p>
-        <details class="more">
-          <summary>브로커 서버 주소<span class="summary-note">EMQX WSS</span></summary>
-          <div class="more-body">
-            <label for="brokerInput">브로커 WSS 주소 (보드와 같은 EMQX 배포)</label>
-            <input id="brokerInput" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
-          </div>
-        </details>
-        <button id="connBtn">연결</button>
-        <button id="disconnBtn" class="gray" style="display:none">연결 끊기</button>
-      </section>
-
-      <section class="group" aria-labelledby="g-sim">
-        <h2 class="group-title" id="g-sim"><span class="step">▶</span>연결 없이 미리 보기</h2>
-        <button id="simBtn" class="gray">폰 없이 테스트 (시뮬레이션)</button>
-        <p class="help">브로커·보드 없이 창문이 0~90° 사이를 6초 주기로 움직입니다. 실행 중에는 원격 입력을 무시합니다. 실제 상태를 보려면 시뮬레이션을 끄세요.</p>
-      </section>
-
-      <section class="group" aria-labelledby="g-led">
-        <h2 class="group-title" id="g-led"><span class="step">2</span>창문 제어 모드<span class="tag">과제 ②</span></h2>
-        <label for="sourceMode">입력 방향</label>
-        <select id="sourceMode">
-          <option value="sensor">① 센서 따라가기 (폰·보드·제어판 → 웹)</option>
-          <option value="web">② 웹에서 조작 (웹 → 보드 LED)</option>
-        </select>
-        <label for="inputSource">센서 입력 선택 (① 모드)</label>
-        <select id="inputSource">
-          <option value="phone">집 공기계</option>
-          <option value="control">현장 제어판</option>
-          <option value="esp32" selected>ESP32</option>
-        </select>
-        <p id="inputState" class="help" aria-live="polite">ESP32 입력 대기 중</p>
-        <p class="help">선택한 입력만 반영합니다. 제어판 선택 후 슬라이더나 열기/닫기를 조작하세요. 집 공기계를 끌 필요는 없습니다.</p>
-        <label for="manualAngle" class="slider-label"><span>웹 창문 각도 <small>(② 모드에서 사용)</small></span><span class="readout"><span id="manualAngleValue">0</span>°</span></label>
-        <input id="manualAngle" type="range" min="0" max="90" step="1" value="0" disabled>
-        <div class="led-scale" aria-hidden="true">
-          <div class="led-scale-bar"></div>
-          <div class="led-scale-labels"><span>0° 파랑</span><span>45° 보라</span><span>90° 빨강</span></div>
-        </div>
-        <div id="ledPreview" style="background:rgb(0,0,40)">예상 LED: 파랑 (0°)</div>
-        <div id="cmdState">센서 모드: 명령 발행 안 함</div>
-        <p class="help">웹 조작 모드에서 각도가 바뀌면 <code>khu/pcomp/{ID}/cmd</code> 로 최대 초당 5회 발행합니다. 이 모드에서는 센서 수신이 창문을 덮어쓰지 않습니다.</p>
-      </section>
-
-      <section class="group" aria-labelledby="g-data">
-        <h2 class="group-title" id="g-data"><span class="step">3</span>수신 데이터</h2>
-        <div class="stats">
-          <div class="stat"><span class="k">받은 메시지</span><span class="v" id="count">0</span></div>
-          <div class="stat"><span class="k">지연 (latency)</span><span class="v" id="latency">– ms</span></div>
-        </div>
-        <div id="payload">아직 받은 값이 없습니다.</div>
-        <p class="help">다른 페이지도 같은 서버·계정·ID(기본 5365)로 연결하세요. 폰·제어판은 최신 페이지로 새로고침해야 입력 구분이 됩니다.</p>
-      </section>
-
-      <section class="group" aria-label="장면·모델 설정">
-        <details class="more">
-          <summary>장면·모델 설정<span class="summary-note">배경·창문 파일·위치</span></summary>
-          <div class="more-body">
-            <label for="bgUrl">배경 스플랫 파일 (.spz / .ply)</label>
-            <input id="bgUrl" value="assets/room.spz">
-            <p class="help">스캔한 공간: Scaniverse → SuperSplat 정리 → SPZ 내보내기. 내 GitHub Pages의 <code>assets/…</code> 주소를 씁니다.</p>
-            <label for="objType">오브젝트 종류</label>
-            <select id="objType">
-              <option value="glb" selected>AI 메시 GLB (Meshy 등)</option>
-              <option value="splat">분리한 스플랫 (.spz, SuperSplat Separate)</option>
-              <option value="box">임시 박스 (파일 없이 테스트)</option>
-            </select>
-            <label for="objUrl">오브젝트 파일 주소</label>
-            <input id="objUrl" value="assets/Window_Procedural.glb">
-            <label for="objPos">위치 x, y, z (m) · 크기 배율 · 회전(°)</label>
-            <input id="objPos" value="-2.085, 0.93, 3.27, 0.887, 180">
-            <label for="mapMode">센서 값 → 움직임</label>
-            <select id="mapMode">
-              <option value="rotate">여닫이 회전 — 보정된 수직축 각도(windowAngle), y축 1:1 회전</option>
-              <option value="slide">이동 — beta 를 0~0.5 m 로 바꿔 x축 이동 (서랍)</option>
-              <option value="tilt">기울기 — beta·gamma 그대로 x·z축 회전 (샌드백·의자)</option>
-            </select>
-            <button id="loadBtn" class="gray">장면 다시 불러오기</button>
-            <p class="help">파일·위치를 바꾼 뒤 눌러야 적용됩니다. 웹 조작 모드에서는 움직임 방식이 여닫이 회전으로 고정됩니다.</p>
-          </div>
-        </details>
-      </section>
-
-    </div>
-  </details>
-</aside>
-
-<div id="로딩" class="loading glass">장면을 불러오는 중…</div>
-<div class="view-hint" aria-hidden="true">드래그: 시점 회전 · 휠: 확대/축소 · 오른쪽 드래그: 이동</div>
-
-<!-- =====================================================================
-     라이브러리 (CDN). 버전을 바꾸지 마세요 — AI가 다른 버전을 제안해도 이 세 줄은 그대로 둡니다.
-     Spark 는 three 0.180 이상과 three/addons/ 매핑이 반드시 필요합니다.
-     ===================================================================== -->
+<div class="quality">
+<svg class="breeze"><use href="#wind"/></svg><div><small>공기질</small><strong id="airState" role="status">수신 대기</strong></div>
+<div class="gauge">
+<svg viewBox="0 0 120 68" aria-hidden="true">
+<path id="arc" d="M9 60a51 51 0 0 1 102 0" pathLength="100" fill="none" stroke-width="10" stroke-linecap="round"/>
+<circle id="marker" cx="9" cy="60" r="6" fill="#191f28" stroke="white" stroke-width="3" visibility="hidden"/>
+</svg>
+<small>AQI</small><b id="aqi">—</b></div>
+</div>
+<div class="metrics">
+<div><small><svg viewBox="0 0 24 24"><path d="M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0Z"/><path d="M12 10v8"/></svg>온도</small><b id="temperature">—</b> °C</div>
+<div><small><svg viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM9 14q0 3 3 3"/></svg>습도</small><b id="humidity">—</b> %</div>
+<div><small><svg viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/></svg>추정 CO₂</small><b id="eco2">—</b> ppm</div>
+<div><small><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="4" r="1.6"/><circle cx="5" cy="8" r="1.5"/><circle cx="19" cy="8" r="1.5"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="16" r="1.5"/><circle cx="19" cy="16" r="1.5"/><circle cx="12" cy="20" r="1.6"/></svg>TVOC</small><b id="tvoc">—</b> ppb</div>
+</div>
+<button id="openSensors"><small id="airTime">ESP32</small> <span>›</span></button>
+</section>
+<section class="panel ventilation">
+<div class="row"><i class="rotor"><svg><use href="#fan"/></svg></i><div><h2>환기 장치</h2><strong id="fanState" role="status">상태 미확인</strong></div>
+<button id="fanRefresh" aria-label="환기 상태 새로고침"><svg><use href="#refresh"/></svg></button></div>
+<div class="actions"><button id="fanOn" disabled>켜기</button><button id="fanOff" disabled>끄기</button></div>
+<div class="row"><small id="fanNote" role="status">상태 조회 중</small><a href="/setup" id="fanSetup" hidden>연결 설정</a></div>
+</section>
+<div class="phoneTabs">
+<button id="home"><svg viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>홈</button>
+<button id="records"><svg viewBox="0 0 24 24"><path d="M5 20V9m7 11V4m7 16v-8" stroke-width="3"/></svg>기록</button>
+<button id="config"><svg><use href="#gear"/></svg>설정</button>
+</div></aside>
+</main>
+<dialog id="comparison" aria-labelledby="compareTitle">
+<div class="row"><h2 id="compareTitle">환기 전후 비교</h2><button id="closeCompare" aria-label="닫기">×</button></div>
+<p id="runTime"></p>
+<div id="resultText" role="status"></div>
+<table><thead><tr><th scope="col">측정 항목</th><th scope="col">시작 시</th><th id="endLabel" scope="col">현재</th><th scope="col">변화</th></tr></thead>
+<tbody>
+<tr><th scope="row">AQI</th><td id="aqi0"></td><td id="aqi1"></td><td id="aqiDiff"></td></tr>
+<tr><th scope="row">추정 CO₂ <small>ppm</small></th><td id="eco20"></td><td id="eco21"></td><td id="eco2Diff"></td></tr>
+<tr><th scope="row">TVOC <small>ppb</small></th><td id="tvoc0"></td><td id="tvoc1"></td><td id="tvocDiff"></td></tr>
+</tbody></table>
+<p id="compareNote"></p>
+<details><summary>추천과 비교 기준</summary>
+<p>공기질 지수(AQI)가 3으로 30초간 유지되거나 4 이상이면 바로 환기를 권장해요. 가동 중 1~2가 2분간 유지되면 종료를 제안해요. 전원은 직접 조작해야 해요.</p>
+<p>장치가 켜지고 꺼진 것을 확인한 시점의 유효한 센서값을 비교해요. 다른 앱에서 조작하면 확인 시각에 차이가 생길 수 있어요. 추정 CO₂는 가스 센서가 계산한 값이에요. 창문이나 실내 활동도 측정에 영향을 줘요.</p>
+</details>
+</dialog>
+<dialog id="chartDialog"><form method="dialog"><button aria-label="닫기">×</button></form></dialog>
+<dialog id="connectDialog" aria-labelledby="connectTitle">
+<div class="row"><h2 id="connectTitle">센서 연결</h2><button id="dismiss" aria-label="닫기">×</button></div>
+<p>한 번 연결하면 두 기기의 값을 함께 받아요.</p>
+<div class="sources"><div class="row">창문 각도 <b>공기계</b></div><div class="row">공기질 · 온습도 <b>ESP32</b></div></div>
+<form id="credentials">
+<label>프로젝트 ID<input id="idInput" maxlength="12" required></label>
+<label>MQTT 아이디<input id="mqttUser" autocomplete="off"></label>
+<label>MQTT 비밀번호<input id="mqttPassword" type="password" autocomplete="off"></label>
+<details><summary>브로커 주소</summary><input aria-label="브로커 주소" id="brokerInput" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt"></details>
+<p id="connectionInfo" role="status">센서값은 마지막 수신 후 5초간 유효해요.</p>
+<button id="connBtn" type="submit">연결하기</button>
+<button id="disconnBtn" type="button" hidden>연결 끊기</button>
+</form></dialog>
+<script>
+const themeButton = document.getElementById('theme');
+function applyTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#101013' : '#e1f1ff';
+  themeButton.title = dark ? '일반 모드로 전환' : '다크 모드로 전환';
+  themeButton.setAttribute('aria-label',themeButton.title);
+}
+applyTheme(document.documentElement.dataset.theme === 'dark');
+themeButton.onclick = () => {
+  applyTheme(document.documentElement.dataset.theme !== 'dark');
+  try { localStorage.setItem('room-theme',document.documentElement.dataset.theme); } catch {}
+};
+</script>
 <script type="importmap">
 {
   "imports": {
@@ -160,34 +163,51 @@
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js"></script>
 
 <script type="module">
+import { mountFan } from './twin-fan.mjs';
+import { createEnvironmentPanel, VentilationAdvisor } from './twin-environment.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
-import { angleToRGB, createAnglePublisher } from './twin-led-control.mjs';
-import { acceptsSensor } from './twin-input-source.mjs';
-
-/* =====================================================================
-   ①  여기를 바꿔보세요 — 브로커·토픽 규약 (수업 공통, 폰·ESP32 와 같아야 합니다)
-   ===================================================================== */
-// 브로커와 인증은 연결 패널에서 입력합니다. 비밀번호는 저장하지 않습니다.
-const 토픽센서 = id => `khu/pcomp/${id}/sensor`;          // 폰/ESP32 → 트윈
-const 토픽명령 = id => `khu/pcomp/${id}/cmd`;           // 트윈 → ESP32 LED
-
-/* =====================================================================
-   ②  3D 장면 — 카메라·렌더러·Spark(스플랫 렌더러)·조명
-   ===================================================================== */
+const 토픽센서 = id => `khu/pcomp/${id}/sensor`;
 const $ = id => document.getElementById(id);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 200);
-camera.position.set(-2.25, 0.95, -0.42);  // 👉 방 뒤쪽에서 방 전체와 창문을 바라보는 시점 (콘솔: camera.position.toArray())
-const renderer = new THREE.WebGLRenderer({ antialias: false });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-document.body.appendChild(renderer.domElement);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(-2.25, 1.03, 3.2);    // 👉 바라보는 점 = 창문 옆 블라인드 벽
+const camera = new THREE.PerspectiveCamera(44,1,.05,200);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const viewport=$('scene');
+viewport.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+let focused=true;
+function frameView(){
+  const w=viewport.clientWidth,h=viewport.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.fov=focused?46:Math.min(56,2*Math.atan(1.04/camera.aspect)*180/Math.PI);
+  camera.setViewOffset(w,h,0,focused?h*.03:0,w,h);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(frameView).observe(viewport);
+$('resetView').onclick=()=>setView(focused);
+function setView(closeUp) {
+  focused = closeUp;
+  if (focused) {
+    camera.position.set(-2.73, 1.29, 1.15);
+    controls.target.set(-2.08, 1.32, 3.24);
+  } else {
+    camera.position.set(-2.25, 0.95, -0.42);
+    controls.target.set(-2.25, 1.03, 3.2);
+  }
+  frameView();
+  controls.update();
+  $('focusWindow').setAttribute('aria-pressed', String(focused));
+  $('wideRoom').setAttribute('aria-pressed', String(!focused));
+}
+$('focusWindow').addEventListener('click', () => setView(true));
+$('wideRoom').addEventListener('click', () => setView(false));
+setView(false);
 window.camera = camera;
 window.controls = controls;
 
@@ -208,238 +228,451 @@ if (바깥사진) {
   바깥.rotation.y = Math.PI;                     // 방 안(-z)을 바라보게
   scene.add(바깥);
 }
-scene.add(new THREE.GridHelper(10, 20, 0x334455, 0x223344));
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
 
-/* =====================================================================
-   ③  배경(스플랫)과 오브젝트 불러오기
-   ===================================================================== */
-let 배경 = null;        // SplatMesh
-let 오브젝트 = null;    // THREE.Group — 안에 GLB/스플랫/박스가 들어갑니다 (경첩 역할, 4주차 Group 개념)
-let mixer = null;
-let 창짝 = null;        // GLB 안의 'Window_Sash' 노드(경첩에 달린 창짝). 있으면 이것만 돌리고 창틀은 고정
-const 창짝닫힘각 = 0;    // 👉 Window_Procedural.glb 는 닫힌 상태로 저장돼 있습니다 (예전 obj.glb 는 26.8)
 
-function 지우기(o) { if (o) { scene.remove(o); if (o.dispose) o.dispose(); } }
-
-async function 장면불러오기() {
-  $('로딩').style.display = 'block'; $('로딩').textContent = '배경 스플랫을 불러오는 중…';
-  지우기(배경); 지우기(오브젝트); 배경 = 오브젝트 = null; mixer = null; 창짝 = null;
-
-  // 배경: Scaniverse/SuperSplat 파일은 대개 Y축이 아래를 향합니다 → X축 180° 회전으로 바로 세웁니다
-  const bgUrl = $('bgUrl').value.trim();
-  if (bgUrl) {
-    배경 = new SplatMesh({
-      url: bgUrl,
-      onProgress: e => { if (e.lengthComputable) $('로딩').textContent = `배경 ${Math.round(e.loaded / e.total * 100)}%`; },
-      onLoad: () => { $('로딩').textContent = '오브젝트를 불러오는 중…'; }
-    });
-    배경.quaternion.set(1, 0, 0, 0);   // 👉 화면이 뒤집혀 보이면 이 줄을 주석 처리해 보세요
-    scene.add(배경);
-  }
-
-  // 오브젝트: Group 을 "경첩" 자리에 두고, 안의 모델을 밀어 넣습니다
-  const [px, py, pz, s, rotY] = $('objPos').value.split(',').map(v => parseFloat(v) || 0);
-  const 배율 = s || 1;
-  오브젝트 = new THREE.Group();
-  오브젝트.position.set(px, py, pz);
-  scene.add(오브젝트);
-
-  const type = $('objType').value, url = $('objUrl').value.trim();
-  try {
-    if (type === 'glb' && url) {
-      const gltf = await new GLTFLoader().loadAsync(url);
-      const m = gltf.scene;
-      // GLB 크기를 1m 기준으로 맞춘 뒤 배율 적용 (Meshy 결과물은 크기가 제각각입니다)
-      const box = new THREE.Box3().setFromObject(m); const size = new THREE.Vector3(); box.getSize(size);
-      const k = (1 / Math.max(size.x, size.y, size.z)) * 배율; m.scale.setScalar(k);
-      box.setFromObject(m); m.position.y -= box.min.y;      // 바닥에 딱 붙이기
-      m.rotation.y = THREE.MathUtils.degToRad(rotY || 0);   // 👉 앞뒤로 뒤집히면 objPos 다섯 번째 숫자(회전 각도)를 180으로
-      오브젝트.add(m);
-      창짝 = m.getObjectByName('Window_Sash') || null;   // 경첩이 있는 창문 모델이면 창짝만 따로 움직입니다
-      if (gltf.animations.length) { mixer = new THREE.AnimationMixer(m); mixer.clipAction(gltf.animations[0]).play(); }
-    } else if (type === 'splat' && url) {
-      const sm = new SplatMesh({ url });
-      sm.quaternion.set(1, 0, 0, 0); sm.scale.setScalar(배율);
-      오브젝트.add(sm);
-    } else {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.8 * 배율, 1.0 * 배율, 0.05 * 배율),
-        new THREE.MeshStandardMaterial({ color: 0xe0a040, roughness: 0.7 }));
-      m.position.set(0.4 * 배율, 0.5 * 배율, 0);                // 문짝처럼: 경첩(Group 원점)에서 옆으로 밀기
-      오브젝트.add(m);
-    }
-  } catch (e) {
-    console.error(e); alert('오브젝트를 불러오지 못했습니다: ' + e.message);
-  }
-  $('로딩').style.display = 'none';
+let 창짝, 목표각=0, 창문열림=null;
+async function 장면불러오기(){
+  const room=new SplatMesh({url:'assets/room.spz'});
+  room.quaternion.set(1,0,0,0);
+  scene.add(room);
+  const gltf=await new GLTFLoader().loadAsync('assets/Window_Procedural.glb');
+  const m=gltf.scene;
+  const box=new THREE.Box3().setFromObject(m);
+  const size=box.getSize(new THREE.Vector3());
+  m.scale.setScalar(.887/Math.max(size.x,size.y,size.z));
+  box.setFromObject(m);
+  m.position.set(-2.085,.93-box.min.y,3.27);
+  m.rotation.y=Math.PI;
+  scene.add(m);
+  창짝=m.getObjectByName('Window_Sash');
+  const trim = new THREE.MeshStandardMaterial({color: 0x41454b, roughness: 0.68, metalness: 0.38});
+  const rail = (w, h, x, y) => {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.13), trim);
+    part.position.set(x, y, -0.048);
+    m.add(part);
+  };
+  rail(0.69, 0.145, 0, 1.165);
+  rail(0.69, 0.035, 0, -0.01);
+  rail(0.041, 1.11, -0.325, 0.55);
+  rail(0.041, 1.11,  0.325, 0.55);
+  await room.initialized;
+  $('로딩').hidden=true;
 }
-$('loadBtn').addEventListener('click', 장면불러오기);
-장면불러오기();
-
-/* =====================================================================
-   ④  센서 값 → 움직임  (👉 여기를 바꿔보세요)
-   ===================================================================== */
-const 열림기준 = 30, 닫힘기준 = 25;
-let 창문열림 = false;
-let 목표 = { rot: 0, x: 0, tx: 0, tz: 0 }, 현재 = { rot: 0, x: 0, tx: 0, tz: 0 };
-const 가두기 = (v, a, b) => Math.max(a, Math.min(b, v));
-
-function 센서반영(d) {
-  const beta = Math.abs(d.beta || 0), gamma = d.gamma || 0;
-  const mode = $('mapMode').value;
-  if (mode === 'rotate') {
-    // 폰에서 보정한 각도만 사용합니다. beta로 되돌아가지 않습니다.
-    if (!Number.isFinite(d.windowAngle) || d.windowAngle < 0 || d.windowAngle > 180) return;
-    목표.rot = d.windowAngle;
-    if (목표.rot >= 열림기준) 창문열림 = true;
-    else if (목표.rot <= 닫힘기준) 창문열림 = false;
-    $('windowAngle').textContent = 목표.rot.toFixed(1) + '°';
-  }
-  else if (mode === 'slide') { 목표.x = 가두기(beta, 0, 90) / 90 * 0.5; }
-  else { 목표.tx = 가두기(d.beta || 0, -45, 45); 목표.tz = 가두기(gamma, -45, 45); }
-  const 열림 = mode === 'rotate' ? 창문열림 : mode === 'slide' ? beta > 열림기준 : Math.abs(gamma) > 15;
-  $('상태').textContent = 열림 ? '열림' : '닫힘';
-  $('상태').style.color = 열림 ? '#ffd166' : '#fff';
-}
-
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const k = 0.15;                                   // 👉 1 이면 즉시 반응(떨림), 0.05 면 느긋
-  현재.rot = 목표.rot; 현재.x += (목표.x - 현재.x) * k; // 회전은 표시 각도와 동일하게, 별도 보간·75° 제한 없음
-  현재.tx += (목표.tx - 현재.tx) * k;  현재.tz += (목표.tz - 현재.tz) * k;
-  if (오브젝트) {
-    const mode = $('mapMode').value; const [px] = $('objPos').value.split(',').map(v => parseFloat(v) || 0);
-    if (창짝) 창짝.rotation.y = THREE.MathUtils.degToRad(창짝닫힘각);   // 기본은 닫힌 창짝
-    if (mode === 'rotate' && 창짝) {
-      // 창틀은 고정, 창짝만 수직 경첩 회전. 표시된 창문 각도 1° = 창짝 1°
-      오브젝트.rotation.set(0, 0, 0); 오브젝트.position.x = px;
-      창짝.rotation.y = THREE.MathUtils.degToRad(창짝닫힘각 - 현재.rot);
-    }
-    else if (mode === 'rotate') { 오브젝트.rotation.set(0, -THREE.MathUtils.degToRad(현재.rot), 0); 오브젝트.position.x = px; }
-    else if (mode === 'slide') { 오브젝트.rotation.set(0, 0, 0); 오브젝트.position.x = px + 현재.x; }
-    else { 오브젝트.rotation.set(THREE.MathUtils.degToRad(현재.tx), 0, THREE.MathUtils.degToRad(현재.tz)); 오브젝트.position.x = px; }
-  }
-  if (mixer) mixer.update(clock.getDelta());
-  // GLB 애니메이션이 센서가 정한 창짝 각도를 덮어쓰지 않도록 최종 적용합니다.
-  if (창짝 && $('mapMode').value === 'rotate') 창짝.rotation.y = THREE.MathUtils.degToRad(창짝닫힘각 - 현재.rot);
+장면불러오기().catch(()=>{$('로딩').textContent='장면을 불러오지 못했어요. 새로고침해 주세요.';});
+const mini=$('mirror').getContext('2d');
+let previousFrame=0;
+renderer.setAnimationLoop(time=>{
+  if(창짝) 창짝.rotation.y=-THREE.MathUtils.degToRad(목표각);
   controls.update();
-  renderer.render(scene, camera);
-});
-
-/* =====================================================================
-   ⑤  MQTT 구독 (twin-subscribe.html 과 동일)
-   ===================================================================== */
-let client = null, 받은수 = 0, 시뮬 = null;
-let 연결준비 = false, 연결ID = '', 최근센서 = null;
-function 입력초기화() {
-  최근센서 = null;
-  if (시뮬) { clearInterval(시뮬); 시뮬 = null; $('simBtn').textContent = '폰 없이 테스트 (시뮬레이션)'; }
-  받은수 = 0; $('count').textContent = '0'; $('latency').textContent = '– ms';
-  $('payload').textContent = '선택한 입력의 새 데이터를 기다리는 중…';
-  const name = $('inputSource').selectedOptions[0].textContent;
-  $('inputState').textContent = name + ' 입력 대기 중 · 장면은 마지막 각도 유지';
-}
-$('inputSource').addEventListener('change', 입력초기화);
-const 명령발행기 = createAnglePublisher({
-  isConnected: () => !!client?.connected && 연결준비 && $('sourceMode').value === 'web',
-  publish: (payload, done) => client.publish(토픽명령(연결ID), payload,
-    { qos: 0, retain: false }, done),
-  onState: text => { $('cmdState').textContent = text; },
-});
-function 웹각도반영() {
-  const angle = Number($('manualAngle').value);
-  $('manualAngleValue').textContent = angle;
-  const rgb = angleToRGB(angle);
-  $('ledPreview').style.background = `rgb(${rgb.map(v => Math.round(v * 255 / 40)).join(',')})`;
-  $('ledPreview').textContent = `예상 LED RGB: (${rgb.join(', ')}) / ${angle}°`;
-  센서반영({ windowAngle: angle });
-  명령발행기.send(angle);
-}
-$('manualAngle').addEventListener('input', 웹각도반영);
-$('sourceMode').addEventListener('change', () => {
-  명령발행기.reset();
-  const web = $('sourceMode').value === 'web';
-  $('manualAngle').disabled = !web;
-  $('mapMode').disabled = web;
-  $('simBtn').disabled = web;
-  $('inputSource').disabled = web;
-  $('inputState').textContent = web ? '웹 조작 중: 센서 입력은 창문에 반영하지 않음' : $('inputSource').selectedOptions[0].textContent + ' 입력 대기 중';
-  if (시뮬) { clearInterval(시뮬); 시뮬 = null; $('simBtn').textContent = '폰 없이 테스트 (시뮬레이션)'; }
-  if (web) { $('mapMode').value = 'rotate'; 웹각도반영(); }
-  else {
-    $('cmdState').textContent = '센서 모드: 명령 발행 안 함';
-    if (최근센서) 센서반영(최근센서);
+  renderer.render(scene,camera);
+  if(time-previousFrame>100 && mini.canvas.offsetWidth){
+    const c=renderer.domElement;
+    const ratio=Math.max(640/c.width,288/c.height);
+    mini.drawImage(c,(640-c.width*ratio)/2,(288-c.height*ratio)/2,c.width*ratio,c.height*ratio);
+    previousFrame=time;
   }
 });
-function 상태표시(t, cls) { $('connState').textContent = t; $('dot').className = 'dot ' + (cls || ''); }
+function gauge(){
+  const level=Number($('aqi').textContent);
+  const valid=level>=1 && level<=5 && $('airState').dataset.tone!=='pending';
+  $('marker').setAttribute('visibility',valid?'visible':'hidden');
+  $('arc').style.stroke=valid?['','#75ecdf','#6ddfff','#ffdc85','#ffac7a','#ff8b93'][level]:'';
+  if(valid) $('marker').setAttribute('transform','rotate('+((level-.5)*36)+' 60 60)');
+}
+new MutationObserver(gauge).observe($('aqi'),{childList:true});
+new MutationObserver(()=>document.querySelector('.ventilation').classList.toggle('running',$('fanState').textContent.startsWith('켜짐'))).observe($('fanState'),{childList:true});
+// 실제 기록과 시연용 예시를 분리한다. 센서가 끊긴 구간에는 선을 잇지 않는다.
+const live=[], demo=[];
+const chart=$('trend'), ctx=chart.getContext('2d');
+const hhmm=ms=>new Date(ms).toTimeString().slice(0,5);
+let historyProject='',lastChart=0;
+let breakBefore=false, backgroundSamples=0;
+function recordReading(d,now){
+  liveAdvisor.sample(d,now);
+  // 시뮬레이션 중 화면에 보이는 등급과 무관하게 실제 패킷을 검증한다.
+  if(!d || !liveAdvisor.current(now)){breakBefore=true;return;}
+  live.push([now,d.eco2,breakBefore]);
+  breakBefore=false;
+  while(live.length && live[0][0]<=now-3600000)live.shift();
+  if(시뮬)backgroundSamples++;
+  else drawHistory();
+}
+function drawHistory(){
+  const w=chart.clientWidth,h=chart.clientHeight;
+  if(!w||!h)return;
+  const now=Date.now(), limit=Number($('range').value)*60000;
+  const samples=(시뮬?demo:live).filter(([t])=>t>=now-limit);
+  // 실측 초기에는 기록된 길이에 맞춰 축을 늘린다. 수신 중단 시간도 축에 포함한다.
+  const age=samples.length?now-samples[0][0]:limit;
+  const span=Math.min(limit,Math.max(60000,Math.ceil(age/60000)*60000));
+  $('periodNote').textContent=span<limit?'최근 '+span/60000+'분 표시 중':'';
+  const tick=t=>span<300000?hhmm(t)+':'+new Date(t).toTimeString().slice(6,8):hhmm(t);
+  const pixel=Math.min(devicePixelRatio,2);
+  chart.width=w*pixel;chart.height=h*pixel;ctx.scale(pixel,pixel);
+  $('empty').hidden=!!samples.length;
+  $('empty').textContent=$('airState').textContent==='수신 대기'?'센서를 연결하면 기록이 시작돼요':'유효한 공기질 측정값을 기다리고 있어요';
+  const dark=document.documentElement.dataset.theme==='dark';
+  const values=samples.map(p=>p[1]);
+  const lo=values.length?Math.min(...values):450,hi=values.length?Math.max(...values):750;
+  const unit=hi-lo>300?100:25;
+  const bottom=Math.max(0,Math.floor((lo-unit)/unit)*unit);
+  const step=Math.max(50,Math.ceil((hi+unit-bottom)/(4*unit))*unit);
+  const x=t=>38+(w-69)*(t-now+span)/span;
+  const y=v=>h-24-(v-bottom)/(step*4)*(h-46);
+  ctx.font='12px system-ui';ctx.fillStyle=dark?'#abb9cc':'#64748b';ctx.textAlign='right';
+  for(let i=0;i<5;i++){
+    const v=bottom+i*step;
+    ctx.fillText(v,32,y(v)+4);ctx.fillRect(38,y(v),0,0);
+    ctx.strokeStyle=dark?'#ffffff19':'#25477618';ctx.beginPath();ctx.moveTo(38,y(v));ctx.lineTo(w-29,y(v));ctx.stroke();
+  }
+  ctx.textAlign='center';
+  const labels=Math.min(span<300000?6:Math.floor(span/60000),Math.max(2,Math.min(6,Math.floor((w-69)/80))));
+  for(let i=0;i<=labels;i++){const t=now-span*i/labels;ctx.fillText(tick(t),x(t),h-4);}
+  drawMarks(now,span,x,h,w,dark);
+  if(!samples.length){chart.setAttribute('aria-label',$('empty').textContent);return;}
+  const grad=ctx.createLinearGradient(0,10,0,h-24);
+  grad.addColorStop(0,'#3182f680');grad.addColorStop(1,'#3182f608');
+  const color=dark?'#62b1ff':'#2379ed';
+  let start=0;
+  for(let i=0;i<samples.length;i++){
+    if(i===start){ctx.beginPath();ctx.moveTo(x(samples[i][0]),y(samples[i][1]));}
+    else ctx.lineTo(x(samples[i][0]),y(samples[i][1]));
+    if(i+1===samples.length||samples[i+1][2]||samples[i+1][0]-samples[i][0]>=5000){
+      const end=x(samples[i][0]);
+      ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.stroke();
+      ctx.lineTo(end,h-24);ctx.lineTo(x(samples[start][0]),h-24);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+      ctx.beginPath();ctx.arc(end,y(samples[i][1]),3.8,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+      start=i+1;
+    }
+  }
+  const [t,v]=samples.at(-1),label=(시뮬?(demoPaused?'마지막 예시 ':'예시 '):now-t>=5000?'마지막 ':'')+v+' ppm';
+  ctx.font='bold 12px system-ui';
+  const width=ctx.measureText(label).width+18,left=Math.min(w-width,Math.max(38,x(t)-width/2)),top=Math.max(advisor.marks.some(m=>m.time>=now-span && Math.abs(x(m.time)-x(t))<90)?30:0,y(v)-32);
+  ctx.fillStyle='#2069cb';ctx.beginPath();ctx.roundRect(left,top,width,23,8);ctx.fill();
+  ctx.fillStyle='white';ctx.fillText(label,left+width/2,top+16);
+  chart.setAttribute('aria-label','추정 CO₂ '+label+' · '+hhmm(t));
+}
+function refreshPreview(){
+  $('phoneTime').textContent=hhmm(Date.now());
+  $('backgroundCount').hidden=!시뮬 || (!client && !backgroundSamples);
+  write('backgroundCount',(liveAdvisor.current(Date.now())?'실측 기록 중':'실측 대기')+' · '+backgroundSamples+'건');
+  const fresh=$('airTime').textContent.startsWith('마지막 수신');
+  $('phoneStatus').dataset.state=시뮬?'demo':fresh?'live':'waiting';
+  const status=시뮬?(demoPaused?'예시 수신 중단':'시뮬레이션'):fresh?'실시간':subscribed?'수신 대기':'연결 대기';
+  if($('phoneStatus').textContent!==status)$('phoneStatus').textContent=status;
+  if(시뮬 && !demoPaused && advisor.current(Date.now()) && Date.now()-lastChart>=900){
+    lastChart=Date.now();
+    demo.push([lastChart,Number($('eco2').textContent)]);
+    while(demo.length>3700)demo.shift();
+  }
+  if(시뮬 && !demoPaused && demo.length && advisor.current(Date.now()) && demo.at(-1)[1]!==Number($('eco2').textContent)){
+    lastChart=Date.now();
+    demo.push([lastChart,Number($('eco2').textContent)]);
+  }
+  if(!시뮬){demo.length=0;lastChart=0;}
+  updateAdvice();
+  drawHistory();
+}
+new ResizeObserver(drawHistory).observe($('plot'));
+$('range').onchange=drawHistory;
+$('theme').addEventListener('click',drawHistory);
 
+setInterval(refreshPreview,1000);
+$('phoneTime').textContent=hhmm(Date.now());
+$('linkStatus').onclick=$('config').onclick=()=>$('connectDialog').showModal();
+$('preview').onclick=()=>{
+  const hidden=document.body.classList.toggle('noPhone');
+  $('preview').setAttribute('aria-pressed',String(!hidden));
+};
+$('full').onclick=()=>{
+  const open=document.body.classList.toggle('bigScene');
+  $('full').title=open?'확대 종료':'3D 공간 확대';
+  $('full').setAttribute('aria-label',$('full').title);
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('bigScene'))$('full').click();});
+$('home').onclick=()=>{setView(false);viewport.scrollIntoView({behavior:'smooth',block:'nearest'});};
+$('records').onclick=()=>{
+  $('chartDialog').append($('history'));
+  $('chartDialog').showModal();
+};
+$('chartDialog').onclose=()=>viewport.parentElement.append($('history'));
+
+
+let liveAdvisor=new VentilationAdvisor(), advisor=liveAdvisor;
+const duration=ms=>{
+  const sec=Math.floor(Math.max(0,ms)/1000);
+  return Math.floor(sec/60)+'분 '+String(sec%60).padStart(2,'0')+'초';
+};
+const clockTime=t=>new Date(t).toTimeString().slice(0,8);
+function write(id,text){
+  if($(id).textContent!==text)$(id).textContent=text;
+}
+function updateAdvice(){
+  const now=Date.now(),demoMode=Boolean(시뮬);
+  const open=마지막수신!==null && now-마지막수신<창문유효시간 ? 창문열림 : null;
+  const tip=advisor.advice(now,open,demoMode),s=advisor.session;
+  if(tip.tone==='wait'){
+    const label=$('airState').textContent;
+    if(label==='환기 판단 불가'){
+      tip.title='환기 여부를 판단할 수 없어요';
+      tip.detail='센서 수신이 끊겼어요. 새 측정값을 기다리고 있어요.';
+    } else if(label==='예열 중'||label==='초기 안정화 중'){
+      tip.title='센서가 준비 중이에요';
+      tip.detail='안정화가 끝나면 환기 여부를 안내할게요.';
+    }
+  }
+  const finished=s?.end!=null,running=tip.power==='on' && s;
+  const a=s?.initial,b=finished?s.final:running?advisor.afterStart(now):null;
+  const prefix=demoMode?'예시 · ':'';
+  const change=a&&b ? b.eco2-a.eco2:null;
+  $('advice').dataset.tone=tip.tone;
+  write('adviceTitle',prefix+tip.title);
+  write('adviceText',tip.detail);
+  write('delta',running?duration(now-s.start)+(s.observed?' 관측':' 경과'):
+    change!==null?'추정 CO₂ '+(change>0?'+':'')+change+' ppm':finished?'최근 기록':'');
+  if (!$('comparison').open) return;
+  write('runTime',prefix+(!s?'기록 대기':(!finished&&!running)?'장치 상태 확인 필요':
+    (s.observed?'관측 시작 ':'시작 ')+clockTime(s.start)+' → '+(finished?clockTime(s.end):'현재')+
+    ' · '+duration((s.end??now)-s.start)));
+  write('endLabel',finished?'종료 시':'현재');
+  let result;
+  if (!s) result='환기 장치를 켜면 비교가 시작돼요.';
+  else if (!finished&&!running) result='장치 상태를 확인할 수 없어 비교를 보류해요.';
+  else if (!a) result=s.observed?'이미 작동 중이라 시작 전 값이 없어요.':'시작할 때 유효한 공기질 값이 없었어요.';
+  else if (!b) result=finished?'종료 시점에 비교할 새 측정값이 없었어요.':'유효한 측정값을 기다리고 있어요.';
+  else result=b.aqi<a.aqi?'공기질 등급이 좋아졌어요.':b.aqi>a.aqi?'공기질 등급이 나빠졌어요.':'공기질 등급이 같아요.';
+  write('resultText',result);
+  for(const key of ['aqi','eco2','tvoc']){
+    const diff=a&&b?b[key]-a[key]:null;
+    write(key+'0',String(a?.[key]??'—'));
+    write(key+'1',String(b?.[key]??'—'));
+    write(key+'Diff',diff===null?'—':(diff>0?'+':'')+diff);
+    $(key+'Diff').dataset.sign=diff<0?'lower':diff>0?'higher':'';
+  }
+  write('compareNote',(demoMode?'시뮬레이션 예시예요. 실제 장치는 작동하지 않아요. ':
+    '이 탭에서 확인한 최근 1회를 표시해요. ')+(s?'다시 켜거나 새로고침하면 비교가 초기화돼요.':'센서가 연결된 상태에서 시작해 주세요.'));
+}
+$('compare').onclick=()=>{$('comparison').showModal();updateAdvice();};
+$('closeCompare').onclick=()=>$('comparison').close();
+function fanConfirmed(power){
+  advisor.confirm(power,Date.now(),Boolean(시뮬));
+  updateAdvice();
+  drawHistory();
+}
+function drawMarks(now,span,x,h,w,dark){
+  let last=-Infinity;
+  for(const m of advisor.marks){
+    if(m.time<now-span || m.time>now)continue;
+    const pos=x(m.time);
+    ctx.save();
+    ctx.strokeStyle=ctx.fillStyle=m.start?(dark?'#55e0b6':'#008366'):(dark?'#ffa26d':'#bb510d');
+    ctx.setLineDash([4,4]);ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(pos,18);ctx.lineTo(pos,h-24);ctx.stroke();
+    ctx.textAlign='center';ctx.font='bold 11px system-ui';
+    const center=Math.min(w-26,Math.max(60,pos));
+    ctx.fillText(m.start?'환기 시작':'환기 종료',center,center-last<50?27:12);
+    last=center;ctx.restore();
+  }
+}
+
+const air = createEnvironmentPanel($, recordReading, ()=>!시뮬);
+const demoAir = createEnvironmentPanel($, (d,now)=>advisor.sample(d,now), ()=>Boolean(시뮬));
+let 시뮬 = null;
+let demoPaused=false, savedAngle=0;
+
+let client = null, subscribed = false;
+const 창문유효시간 = 5000;
+let 마지막수신 = null;
+let lost = false;
+const resetFan = mountFan($, () => Boolean(시뮬),fanConfirmed);
+
+function 창문대기() {
+  창문열림 = null;
+  $('상태').textContent = '확인 불가';
+  $('windowAngle').textContent = '—';
+  $('inputState').textContent = 마지막수신 === null ? '공기계 수신 대기' : '수신 중단 · 마지막 위치 표시';
+  $('windowLabel').textContent = 마지막수신 === null ? '창문 상태' :
+    '창문 · ' + Math.max(0,Math.floor((Date.now()-마지막수신)/1000)) + '초 전';
+}
+function 창문확인() {
+  if (마지막수신 !== null && (Date.now()-마지막수신 >= 창문유효시간 ||
+      (!시뮬 && (lost || !subscribed || !client?.connected)))) 창문대기();
+}
+function 각도반영(angle) {
+  if (!Number.isFinite(angle) || angle < 0 || angle > 180) return;
+  const now = Date.now();
+  if (lost || 마지막수신 === null || now-마지막수신 >= 창문유효시간) 창문열림 = null;
+  lost = false;
+  마지막수신 = now;
+  if (angle >= 30) 창문열림 = true;
+  else if (angle <= 25) 창문열림 = false;
+  $('windowLabel').textContent = '창문 상태';
+  const label = 창문열림 === null ? '확인 불가' : 창문열림 ? '열림' : '닫힘';
+  if ($('상태').textContent !== label) $('상태').textContent = label;
+  $('windowAngle').textContent = angle.toFixed(1) + '°';
+  $('inputState').textContent = 시뮬 ? '시뮬레이션' : '공기계 수신 중';
+  목표각 = angle;
+}
+setInterval(창문확인,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){창문확인();air.refresh();demoAir.refresh();}});
+
+function 연결표시(text, state='') {
+  $('connState').textContent = text;
+  $('settings').setAttribute('aria-label',text+' · 센서 연결 설정');
+  $('dot').className = state;
+  $('connectionInfo').textContent = text;
+  $('connBtn').hidden = subscribed;
+  $('disconnBtn').hidden = !client;
+}
+function 수신중단() {
+  if (!시뮬) lost = true;
+  subscribed = false;
+  if (!시뮬) 창문대기();
+  air.disconnected();
+}
+function 메시지수신(d) {
+  if (d?.source === 'esp32' && d.kind === 'environment') {
+    air.accept(d);
+  }
+  else if (!시뮬 && d?.source === 'phone' && d.kind !== 'environment') 각도반영(d.windowAngle);
+}
+$('settings').onclick = $('openSensors').onclick = ()=>$('connectDialog').showModal();
+$('dismiss').onclick = ()=>$('connectDialog').close();
 $('idInput').value = localStorage.getItem('khu_pcomp_id') || '5365';
-$('connBtn').addEventListener('click', () => {
-  const id = $('idInput').value.trim();
-  if (!id) { alert('폰과 같은 ID를 입력하세요'); return; }
-  const broker = $('brokerInput').value.trim();
-  if (!/^wss:\/\/.+\/mqtt$/.test(broker)) { alert('wss://호스트:포트/mqtt 주소를 확인하세요'); return; }
-  const username = $('mqttUser').value.trim();
-  const password = $('mqttPassword').value;
-  const auth = username ? { username, password } : {};
-  localStorage.setItem('khu_pcomp_id', id);
-  if (client) client.end(true);
-  연결준비 = false; 연결ID = id; 명령발행기.reset();
-  입력초기화();
-  상태표시('연결 중…', '');
-  client = mqtt.connect(broker, { ...auth,
-    clientId: 'splat-twin-' + id + '-' + Math.random().toString(16).slice(2, 8),
-    reconnectPeriod: 2000, connectTimeout: 8000, clean: true, queueQoSZero: false });
-  client.on('connect', () => {
-    상태표시('구독 요청 중…', '');
-    client.subscribe(토픽센서(id), (err, granted) => {
-      if (err || !granted?.length || granted.some(g => g.qos === 128)) {
-        상태표시('구독 실패: 계정의 토픽 권한 확인', 'err'); return;
+$('credentials').onsubmit = event=>{
+  event.preventDefault();
+  const id=$('idInput').value.trim(), broker=$('brokerInput').value.trim();
+  if (!id || !/^wss:\/\/.+\/mqtt$/.test(broker)) {
+    $('connectionInfo').textContent='프로젝트 ID와 WSS 주소를 확인해 주세요.'; return;
+  }
+  localStorage.setItem('khu_pcomp_id',id);
+  const username=$('mqttUser').value.trim(),password=$('mqttPassword').value;
+  if (typeof historyProject !== 'undefined' && historyProject!==broker+'|'+id) {
+    historyProject=broker+'|'+id;
+    live.length=0; backgroundSamples=0;
+    liveAdvisor=new VentilationAdvisor();
+    if(!시뮬){advisor=liveAdvisor;resetFan();}
+  }
+  const old=client;client=null;old?.end(true);
+  subscribed=false;
+  air.reset();
+  if (!시뮬) { 마지막수신=null;창문대기(); }
+  const active=client=mqtt.connect(broker,{
+    ...(username?{username,password}:{}),clientId:'room-'+id+'-'+Math.random().toString(16).slice(2,10),
+    reconnectPeriod:2000,connectTimeout:8000,clean:true,queueQoSZero:false,resubscribe:false
+  });
+  연결표시('연결 중');
+  const topic=토픽센서(id);
+  active.on('connect',()=>{
+    if (client!==active) return;
+    active.subscribe(topic,(err,granted)=>{
+      if (client!==active || !active.connected) return;
+      if (err || !granted?.length || granted.some(g=>g.qos===128)) {
+        수신중단();연결표시('구독 실패','err');return;
       }
-      상태표시('연결·구독됨 ✔', 'on');
-      연결준비 = true;
-      if ($('sourceMode').value === 'web') 웹각도반영();
-      $('connBtn').style.display = 'none'; $('disconnBtn').style.display = 'block';
+      subscribed=true;
+      연결표시('MQTT 연결됨','on');
+      $('connectDialog').close();
     });
   });
-  client.on('reconnect', () => { 연결준비 = false; 명령발행기.reset(); 상태표시('재연결 중…', ''); });
-  client.on('error', e => { 상태표시('오류: ' + e.message, 'err'); });
-  client.on('offline', () => { 연결준비 = false; 명령발행기.reset(); 상태표시('연결 끊김 / 재접속 대기', 'err'); });
-  client.on('message', (topic, payload) => {
-    let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; }
-    if (시뮬 || !acceptsSensor(d, $('inputSource').value)) return;
-    받은수++; $('count').textContent = 받은수;
-    if (Number.isFinite(d.t)) $('latency').textContent = (Date.now() - d.t) + ' ms';
-    $('payload').textContent = payload.toString();
-    최근센서 = d;
-    if ($('sourceMode').value === 'sensor') $('inputState').textContent = $('inputSource').selectedOptions[0].textContent + ' 수신 중';
-    if ($('sourceMode').value === 'sensor') 센서반영(d);
+  for (const event of ['offline','close','reconnect','error']) active.on(event,()=>{
+    if (client!==active) return;
+    수신중단();
+    연결표시(event==='error'?'연결 오류':'재연결 중','err');
   });
-});
-$('disconnBtn').addEventListener('click', () => {
-  연결준비 = false; 명령발행기.reset();
-  if (client) client.end(true); client = null; 상태표시('끊김', '');
-  $('connBtn').style.display = 'block'; $('disconnBtn').style.display = 'none';
-});
+  active.on('message',(name,payload,packet)=>{
+    if (client!==active || !subscribed || !active.connected || packet?.retain || name!==topic) return;
+    let data;
+    try { data=JSON.parse(payload.toString()); } catch { return; }
+    메시지수신(data);
+  });
+};
+$('disconnBtn').onclick=()=>{
+  const old=client;client=null;old?.end(true);
+  수신중단();연결표시('센서 연결');
+};
+// 이 노트북에서만 쓰는 읽기 전용 MQTT 중계
+if(typeof location!=='undefined' && location.origin==='http://127.0.0.1:5365' && location.hash==='#live'){
+  const stream=new EventSource('http://127.0.0.1:5366/events');
+  const bridge={get connected(){return stream.readyState===1},end(){stream.close()}};
+  client=bridge;
+  연결표시('연결 중');
+  stream.onmessage=e=>{
+    if(client!==bridge)return;
+    if(!subscribed){subscribed=true;연결표시('MQTT 연결됨','on');}
+    메시지수신(JSON.parse(e.data));
+  };
+  stream.onerror=()=>{
+    if(client!==bridge)return;
+    수신중단();연결표시('중계 연결 대기','err');
+  };
+}
+// 시뮬레이션은 로컬 입력만 사용한다. 실측은 별도의 수신기와 기록 배열에서 계속 처리한다.
+const demoDefaults={simAngle:45,simTemp:24,simHumidity:48,simAQI:4};
+const demoLevels=[[0,0],[430,35],[620,100],[1050,360],[1520,900],[2250,2600]];
+function sendDemo(){
+  if (!시뮬 || demoPaused) return;
+  const angle=Number($('simAngle').value),temperature=Number($('simTemp').value);
+  const humidity=Number($('simHumidity').value),aqi=Number($('simAQI').value);
+  const [eco2,tvoc]=demoLevels[aqi];
+  $('simAngleValue').textContent=angle+'°';
+  $('simTempValue').textContent=temperature+'°C';
+  $('simHumidityValue').textContent=humidity+'%';
+  각도반영(angle);
+  demoAir.accept({source:'esp32',kind:'environment',t:Date.now(),temperature,humidity,aqi,eco2,tvoc,
+    ens_status:'normal',aht_status:'ok',air_valid:true,climate_age_ms:0},true);
+  refreshPreview();
+}
+function setDemoPaused(paused){
+  demoPaused=paused;
+  for(const key of Object.keys(demoDefaults))$(key).disabled=paused;
+  $('simPause').setAttribute('aria-pressed',String(paused));
+  $('simPause').textContent=paused?'수신 재개':'수신 중단';
+  $('simHint').textContent=paused?'마지막 수신 5초 후 판단 보류':'가상 장치 켜기 → 공기질 변경 → 끄기';
+}
+function clearInputs(){
+  마지막수신=null;창문대기();demoAir.reset();
+  demo.length=0;lastChart=0;
+}
+function startDemo(){
+  advisor=new VentilationAdvisor();
+  clearInputs();
+  for(const [key,value] of Object.entries(demoDefaults))$(key).value=String(value);
+  setDemoPaused(false);
+  resetFan();
+  sendDemo();
+}
+for(const key of Object.keys(demoDefaults))$(key).oninput=sendDemo;
+$('simPause').onclick=()=>{
+  if(!시뮬)return;
+  setDemoPaused(!demoPaused);
+  if(!demoPaused)sendDemo();
+  else refreshPreview();
+};
+$('simReset').onclick=()=>{if(시뮬)startDemo();};
+$('simBtn').onclick=()=>{
+  if($('simBtn').disabled)return;
+  if(시뮬){
+    clearInterval(시뮬);
+    시뮬=null;
+    clearInputs();
+    advisor=liveAdvisor;
+    air.refresh();
+    목표각=savedAngle;
+    resetFan();
+  } else {
+    backgroundSamples=0;
+    savedAngle=목표각;
+    시뮬=setInterval(sendDemo,1000);
+    startDemo();
+  }
+  $('demoPanel').hidden=!시뮬;
+  $('simBtn').setAttribute('aria-pressed',String(Boolean(시뮬)));
+  refreshPreview();
+};
+if(typeof location!=='undefined' && location.hash==='#demo')$('simBtn').click();
 
-// 폰 없이 테스트: 보정된 창문 각도를 실제 수신과 같은 경로로 넣습니다
-$('simBtn').addEventListener('click', () => {
-  if (시뮬) { 입력초기화(); return; }
-  $('simBtn').textContent = '시뮬레이션 끄기';
-  $('inputState').textContent = '로컬 시뮬레이션 중: 원격 입력은 잠시 무시';
-  const t0 = Date.now();
-  시뮬 = setInterval(() => {
-    const p = (Date.now() - t0) / 6000 * Math.PI * 2;
-    const d = { ax: 0, ay: 0, az: 9.8, alpha: 0, beta: 0, gamma: 0,
-      windowAngle: +(45 + 45 * Math.sin(p)).toFixed(1), t: Date.now() };
-    받은수++; $('count').textContent = 받은수; $('payload').textContent = JSON.stringify(d) + ' (시뮬레이션)';
-    센서반영(d);
-  }, 100);
-});
 </script>
 </body>
 </html>

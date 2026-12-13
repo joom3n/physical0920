@@ -1,3 +1,4 @@
+import {VentilationAdvisor} from '../twin-environment.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,78 +18,92 @@ test('phone/control/legacy ESP32 remain isolated on the shared topic', () => {
   }
 });
 
-function setup() {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const module = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-  const elements = new Map();
-  for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
-    elements.set(match[1], { value: '', textContent: '', style: {}, disabled: false,
-      selectedOptions: [{ textContent: 'ESP32' }], handlers: {},
-      addEventListener(event, callback) { this.handlers[event] = callback; } });
-  }
-  const $ = id => { assert.ok(elements.has(id), id); return elements.get(id); };
-  $('sourceMode').value = 'sensor'; $('inputSource').value = 'esp32';
-  $('brokerInput').value = 'wss://test/mqtt'; $('manualAngle').value = '45';
-  const applied = [], commands = [], clients = [], timers = new Map();
-  let timerID = 0;
-  const context = vm.createContext({ $, acceptsSensor, console,
-    토픽센서: id => `khu/pcomp/${id}/sensor`, 토픽명령: id => `khu/pcomp/${id}/cmd`,
-    센서반영: data => applied.push(data), angleToRGB: () => [20, 0, 20],
-    createAnglePublisher: options => ({ reset() {}, send(angle) { if (options.isConnected()) commands.push(angle); } }),
-    localStorage: { getItem: () => null, setItem() {} }, alert() {},
-    setInterval(callback) { timers.set(++timerID, callback); return timerID; },
-    clearInterval(id) { timers.delete(id); },
-    mqtt: { connect() { const client = { connected: true, handlers: {},
-      on(event, callback) { this.handlers[event] = callback; },
-      subscribe(topic, callback) { callback(null, [{ qos: 0 }]); }, end() {}, publish() {} };
-      clients.push(client); return client; } },
+
+function setup(){
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const elements=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],{
+    value:'',textContent:'',setAttribute(){},close(){}
+  }]));
+  const $=id=>elements[id], handlers={}, events={}, timers=new Map(), env=[];
+  const client={connected:true,on:(e,fn)=>handlers[e]=fn,subscribe:(topic,cb)=>cb(null,[{qos:0}]),end(){}};
+  let now=10000,serial=0;
+  const context=vm.createContext({$,VentilationAdvisor,demo:[],lastChart:0,refreshPreview(){},recordReading(){},backgroundSamples:0,liveAdvisor:new VentilationAdvisor(),advisor:new VentilationAdvisor(),fanConfirmed(){},clientMock:client,목표각:0,창문열림:null,Date:{now:()=>now},
+    document:{addEventListener:(e,fn)=>events[e]=fn},
+    mqtt:{connect:()=>client},localStorage:{getItem:()=>null,setItem(){}},
+    setInterval(fn){timers.set(++serial,fn);return serial;},clearInterval:id=>timers.delete(id),
+    createEnvironmentPanel:()=>({accept:d=>env.push(d),refresh(){},reset(){},disconnected(){}}),
+    mountFan:()=>()=>{},토픽센서:id=>'khu/pcomp/'+id+'/sensor'
   });
-  vm.runInContext(module.slice(module.indexOf('let client = null, 받은수')), context);
-  $('connBtn').handlers.click(); clients[0].handlers.connect();
-  return { $, applied, commands, timers,
-    receive(data) { clients[0].handlers.message('khu/pcomp/5365/sensor', Buffer.from(JSON.stringify(data))); },
-    select(value) { $('inputSource').value = value; $('inputSource').selectedOptions = [{ textContent: value }]; $('inputSource').handlers.change(); },
-    mode(value) { $('sourceMode').value = value; $('sourceMode').handlers.change(); },
+  vm.runInContext(html.slice(html.indexOf('const air = createEnvironmentPanel')).split('</script>')[0],context);
+  $('brokerInput').value='wss://test/mqtt';
+  $('credentials').onsubmit({preventDefault(){}});handlers.connect();
+  return {$,env,context,events,client,handlers,timers,
+    receive(d,packet={}){handlers.message('khu/pcomp/5365/sensor',JSON.stringify(d),packet);},
+    advance(ms){now+=ms;},tick(ms){now+=ms;timers.get(1)();}
   };
 }
 
-test('main receiver ignores ongoing home phone while controller is selected', () => {
-  const p = setup(); p.select('control');
-  p.receive({ source: 'phone', windowAngle: 80 });
-  p.receive({ windowAngle: 30 });
-  assert.equal(p.applied.length, 0);
-  p.receive({ source: 'control', windowAngle: 45 });
-  assert.equal(p.applied.at(-1).windowAngle, 45);
-  assert.equal(p.$('count').textContent, 1);
-  p.select('phone');
-  assert.equal(p.$('count').textContent, '0');
-  p.receive({ source: 'control', windowAngle: 90 });
-  assert.equal(p.applied.length, 1);
-  p.receive({ source: 'phone', windowAngle: 60 });
-  assert.equal(p.applied.at(-1).windowAngle, 60);
-  p.select('esp32'); p.receive({ windowAngle: 25 });
-  assert.equal(p.applied.at(-1).windowAngle, 25);
+test('fixed sources reject control, old board angles and other publishers',()=>{
+  const p=setup();
+  p.receive({source:'phone',windowAngle:42});
+  for(const source of ['control','esp32',undefined]) p.receive({source,windowAngle:7});
+  p.receive({source:'phone',kind:'environment',windowAngle:8});
+  p.receive({source:'esp32',kind:'environment',windowAngle:9});
+  assert.equal(p.context.목표각,42);
+  assert.equal(p.env.length,1);
+  for(const id of ['manualAngle','inputSource','sourceMode','mapMode','ledPreview'])assert.equal(p.$(id),undefined);
 });
-
-test('web LED mode still publishes commands and prevents remote sensor overrides', () => {
-  const p = setup(); p.select('phone'); p.mode('web');
-  assert.equal(p.$('inputSource').disabled, true);
-  assert.equal(p.commands.at(-1), 45);
-  const count = p.applied.length;
-  p.receive({ source: 'phone', windowAngle: 80 });
-  assert.equal(p.applied.length, count);
-  p.mode('sensor');
-  assert.equal(p.$('inputSource').disabled, false);
-  assert.equal(p.applied.at(-1).windowAngle, 80);
+test('simulation ignores live window angles and clears demo angles on exit',()=>{
+  const p=setup();p.$('simBtn').onclick();
+  p.receive({source:'phone',windowAngle:70});
+  assert.equal(p.context.목표각,45);
+  p.handlers.close();p.advance(5000);p.timers.get(2)();p.tick(1000);
+  assert.equal(p.$('windowAngle').textContent,'45.0°');
+  p.$('simBtn').onclick();assert.equal(p.$('windowAngle').textContent,'—');
 });
-
-test('local simulation blocks remote input and source switching stops simulation', () => {
-  const p = setup(); p.select('phone'); p.$('simBtn').handlers.click();
-  assert.equal(p.timers.size, 1);
-  p.receive({ source: 'phone', windowAngle: 80 });
-  assert.equal(p.applied.length, 0);
-  [...p.timers.values()][0](); assert.equal(p.applied.length, 1);
-  p.select('control'); assert.equal(p.timers.size, 0);
-  p.receive({ source: 'control', windowAngle: 20 });
-  assert.equal(p.applied.at(-1).windowAngle, 20);
+test('phone expiry uses receipt time and ignores environment, retain and invalid angles',()=>{
+  const p=setup();
+  assert.equal(p.$('상태').textContent,'확인 불가');
+  const d={source:'phone',windowAngle:42,t:1};
+  p.receive(d);
+  assert.equal(p.$('상태').textContent,'열림');
+  p.tick(4999);
+  assert.equal(p.$('windowAngle').textContent,'42.0°');
+  p.receive({source:'esp32',kind:'environment'});
+  p.receive({...d,windowAngle:5},{retain:true});
+  p.receive({...d,windowAngle:190}); p.receive({source:'phone'});
+  p.receive({source:'control',windowAngle:20});
+  p.tick(1);
+  assert.equal(p.$('상태').textContent,'확인 불가');
+  assert.equal(p.$('windowAngle').textContent,'—');
+  assert.match(p.$('windowLabel').textContent,/5초 전/);
+  assert.equal(p.context.목표각,42);
+  p.receive({...d,windowAngle:10,t:900000});
+  assert.equal(p.$('상태').textContent,'닫힘');
+});
+test('offline, close and manual disconnect require a new reading after reconnect',()=>{
+  for(const event of ['close','offline','manual']){
+    const p=setup();
+    const d={source:'phone',windowAngle:42}; p.receive(d);
+    if(event==='manual') p.$('disconnBtn').onclick();
+    else p.handlers[event]();
+    assert.equal(p.$('windowAngle').textContent,'—');
+    p.receive(d);
+    assert.equal(p.$('상태').textContent,'확인 불가');
+    if(event!=='manual'){
+      p.handlers.connect(); p.tick(100);
+      assert.equal(p.$('상태').textContent,'확인 불가');
+      p.receive(d); assert.equal(p.$('상태').textContent,'열림');
+    }
+  }
+});
+test('boundary retains only a known live state, returning from background expires it',()=>{
+  const p=setup();
+  const angle=windowAngle=>p.receive({source:'phone',windowAngle});
+  angle(30); angle(27); assert.equal(p.$('상태').textContent,'열림');
+  angle(25); angle(27); assert.equal(p.$('상태').textContent,'닫힘');
+  p.advance(6000);p.events.visibilitychange();angle(27);
+  assert.equal(p.$('상태').textContent,'확인 불가');
+  assert.equal(p.$('windowAngle').textContent,'27.0°');
+  angle(30);assert.equal(p.$('상태').textContent,'열림');
 });
