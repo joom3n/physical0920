@@ -1,16 +1,26 @@
-# 과제 ①·② 제출용 보드 코드
+# ENS160과 AHT21 환경 센서 발행기
+
+[ESP32 발행기 소스 열기](main.py) · [실시간 트윈](https://joom3n.github.io/physical0920/) · [장비 없이 체험](https://joom3n.github.io/physical0920/#demo)
+
+ESP32-S3는 ENS160으로 공기질을, AHT21로 온도와 상대습도를 측정한다. 창문 각도는 별도의 공기계가 보낸다. 보드의 BLE 이름과 상태 토픽에 남아 있는 MPU6050 표기는 이전 과제의 식별자다.
+
+## 코드 읽는 순서
+
+1. [air_sensor.py 블록](main.py#L461-L571)의 `AirSensor.poll()`에서 두 센서의 값을 읽는다. AHT21 프레임의 CRC를 확인하고 온습도 보정값을 ENS160에 전달한다.
+2. [app.py 블록의 측정 및 발행 처리](main.py#L1592-L1608)에서 측정값에 출처와 순번, 세션 ID, 시각을 붙여 JSON으로 변환한다. MQTT 작업자가 발행 대기열에서 이 메시지를 꺼내 전송한다.
+3. [트윈의 환경 데이터 처리](../twin-environment.mjs)에서 센서 상태와 수신 후 경과 시간을 검증한다. 웹에서 시뮬레이션을 켜도 이미 구독 중인 실측 그래프는 계속 기록된다.
 
 ## 파일과 환경
 
-- `main.py`: 기존 검증된 사용자 모듈 10개를 한 파일로 묶은 MicroPython 실행 코드. 각 `_install('모듈명', ...)` 블록에 실제 소스가 들어 있다. 사용자 모듈을 별도 복사하지 않아도 된다.
+- `main.py`: 모듈 9개를 한 파일로 묶은 MicroPython 실행 코드. 각 `_install('모듈명', ...)` 블록에 실제 소스가 들어 있다. 사용자 모듈을 별도 복사하지 않아도 된다.
 - `config.example.json`: 자격 증명을 제외한 보드 설정 예시. 실제 값은 본인 EMQX Cloud MQTT 계정으로 채우고 보드의 `/config.json`으로 저장한다. 비밀번호를 저장소에 올리지 않는다.
 - `certs/emqx-ca.crt`: TLS 검증에 쓰는 공개 CA 인증서이며 비밀 키가 아니다.
 - `pc_support/`: BLE로 Wi-Fi 연결·측정 시작/정지를 요청하는 PC 도구. 실제 Wi-Fi/MQTT 설정 파일은 포함하지 않는다.
 - `SOURCE_SHA256.txt`: 통합한 원본 소스의 해시.
 
-보드 환경은 ESP32-S3 SuperMini, MicroPython 1.29.0, `umqtt.simple` 1.8.0 및 설치된 MicroPython ssl 라이브러리다. MPU6050 I2C는 SDA=GPIO8/SCL=GPIO9, 내장 RGB NeoPixel은 실제 색 테스트로 확인한 GPIO48이다. PC 도구는 Windows와 Python 3.11 이상, Bleak 3.x를 사용한다.
+보드 환경은 ESP32-S3 SuperMini, MicroPython 1.29.0, `umqtt.simple` 1.8.0 및 설치된 MicroPython ssl 라이브러리다. ENS160과 AHT21의 I2C는 SDA=GPIO8/SCL=GPIO9, 내장 RGB NeoPixel은 실제 색 테스트로 확인한 GPIO48이다. PC 도구는 Windows와 Python 3.11 이상, Bleak 3.x를 사용한다.
 
-통합본은 호스트에서 원본 소스와 일치하는지 검사했고 실제 보드에서 로드·각도/색 계산·유한 BLE 앱 실행을 확인했다. 원본과 동일한 로직의 양방향 MQTT 경로는 WSS 명령 0/45/90도에 대한 LED 출력 상태 응답과 센서 발행 유지로 검증했다.
+ESP32에서 측정하고 PC에서 MQTT 메시지 수신을 확인했다. BLE는 설정과 시작 및 정지에 사용한다.
 
 ## 보드 준비와 실행
 
@@ -23,7 +33,7 @@
 
 ## PC에서 Wi-Fi·측정 제어
 
-터미널의 작업 폴더를 `submission/pc_support`로 둔다. `python -m pip install -r requirements.txt`로 PC 의존성을 준비한다. `config/pc.example.json`을 `config/pc.local.json`으로 복사하고 2.4GHz 핫스팟 SSID와 비밀번호를 채운다. 해당 파일은 Git 제외 대상이다.
+터미널의 작업 폴더를 `submission/pc_support`로 둔다. `python -m pip install -r requirements.txt`로 PC 의존성을 준비한다. `config/pc.example.json`을 `config/pc.local.json`으로 복사하고 집에서 사용할 2.4GHz Wi-Fi의 SSID와 비밀번호를 로컬 설정 파일에만 입력한다. 해당 파일은 Git 제외 대상이다.
 
 ```text
 python -m pc.wifi_control --action check --redact
@@ -32,22 +42,20 @@ python -m pc.mqtt_control status
 python -m pc.mqtt_control stop
 ```
 
-start 후 약 2초간 센서를 움직이지 않는다. 센서 Y축이 수직인 닫힌 기준 방향을 사용한다. 재부팅하면 Wi-Fi 정보는 다시 전달해야 한다. MQTT 모드는 BLE 연결이 끊겨도 유지되고, stop은 센서 측정만 정지하며 LED 명령 구독은 유지한다. 포트·보드 선택은 실제 장치에 맞춰 확인하고 여러 보드를 동시에 실행하지 않는다.
+시작 후 초기 안정화 중에는 공기질을 환기 판단에 사용하지 않는다. 재부팅하면 Wi-Fi 정보는 다시 전달해야 한다. MQTT 모드는 BLE 연결이 끊겨도 유지되고, stop은 센서 측정만 정지하며 LED 명령 구독은 유지한다. 포트·보드 선택은 실제 장치에 맞춰 확인하고 여러 보드를 동시에 실행하지 않는다.
 
 ## 웹과 토픽
 
 트윈 URL: https://joom3n.github.io/physical0920/
 
-웹은 같은 EMQX Cloud 배포에 `wss://호스트:8084/mqtt`로 연결한다. 보드와 동일 배포의 MQTT 계정 또는 해당 토픽 권한을 가진 계정을 입력하고 ID `5365`를 사용한다. 개인 계정은 공개 웹 코드에 저장하지 않는다. 웹 계정에는 sensor 구독 및 cmd 발행 권한, 보드에는 sensor 발행 및 cmd 구독 권한이 필요하다.
+웹은 같은 EMQX Cloud 배포에 `wss://호스트:8084/mqtt`로 연결한다. 보드와 동일 배포의 MQTT 계정 또는 해당 토픽 권한을 가진 계정을 입력하고 ID `5365`를 사용한다. 개인 계정은 공개 웹 코드에 저장하지 않는다. 현재 트윈 웹 계정은 sensor 토픽 구독 권한만 있으면 된다. 보드에는 센서 및 상태 토픽 발행 권한이 필요하다. 설정에 cmd 토픽을 둔 경우 해당 토픽 구독 권한도 필요하다.
 
-- 과제 ①: `khu/pcomp/5365/sensor`, JSON `ax/ay/az/alpha/beta/gamma/t/windowAngle`. Y축 자이로의 보정된 상대 회전을 사용하며 200ms 이상 간격으로 발행한다.
-- 과제 ②: `khu/pcomp/5365/cmd`, JSON `{"angle":45}`. 웹 조작 모드의 슬라이더가 3D 창문을 움직이고 같은 각도를 최대 5Hz로 발행한다. QoS0, retain=False이며 끊긴 동안의 명령은 재생하지 않는다.
-- 상태 확인: `device/esp32-01/status/mpu6050`의 led 항목에는 적용 각도·RGB·명령 횟수가 들어 있다.
+- 환경 측정값은 `khu/pcomp/5365/sensor`로 전송한다. `kind=environment` 메시지에 온도 temperature(°C), 습도 humidity(%), aqi(1~5), tvoc(ppb), eco2(추정값, ppm)가 담긴다. ENS160은 새 데이터가 나올 때 약 1초 간격으로 발행한다. AHT21은 약 2초마다 갱신하며 climate_age_ms가 온습도 값의 경과 시간이다.
+- ens_status와 aht_status로 센서 상태를 구분한다. air_valid가 false이거나 메시지 수신이 끊기면 환기 판단을 보류한다. seq는 발행 순서이고 session_id는 측정 시작 때마다 바뀐다.
+- 보드 상태는 설정 예시의 `device/esp32-01/status/mpu6050`으로 발행한다. 과제용 LED 명령 토픽 `khu/pcomp/5365/cmd`는 기존 펌웨어 호환용이다. 현재 트윈의 수동 시뮬레이션은 MQTT 명령을 보내지 않으며 실제 환기 장치도 조작하지 않는다.
 
-센서 모드는 보드 자세를 따라가고, 웹 조작 모드는 센서 수신이 창문을 덮어쓰지 않는다. ②는 실제 창문 모터 제어가 아니라 LED 색 표현이다.
+## 구현 참고 및 AI 사용 내역
 
-색 매핑: k=angle/90(0~1 제한), RGB=(int(40*k), 0, int(40*(1-k))). 0도 파랑 → 45도 보라 → 90도 빨강.
+센서 통신 방식은 [ScioSense ENS160 드라이버](https://github.com/sciosense/ENS160_driver), [Thinary AHT 센서 라이브러리](https://github.com/Thinary/AHT_Sensor), [ENS160 데이터시트](https://www.sciosense.com/wp-content/uploads/2023/12/ENS160-Datasheet.pdf)를 참고했다. 제출본은 MicroPython에서 I2C를 직접 사용한다.
 
-## 제출 참고
-
-영상은 별도로 제출한다. 비밀번호·실제 config.json·pc.local.json은 포함하지 않는다. 설명과 AI 사용 내역은 `REPORT.md`에 있다. 문서는 모듈 관계·설계·환경을 중심으로 작성하며, 정확한 구현은 main.py와 웹 소스를 읽는다.
+OpenAI Codex로 센서 측정과 MQTT 발행 코드를 정리하고, 통합 파일과 원본 모듈의 일치 여부를 검사했다. [이전 과제 보고서](REPORT.md)는 기존 각도·LED 실습의 기록이다. 현재 프로젝트 실행은 이 안내와 [저장소 README](../README.md)를 기준으로 한다.

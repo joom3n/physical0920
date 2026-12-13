@@ -1,6 +1,6 @@
-"""과제 ①·② 통합 보드 코드 (MicroPython ESP32-S3).
+"""ENS160 + AHT21 통합 보드 코드 (MicroPython ESP32-S3).
 
-기존 검증된 모듈을 하나의 파일에 묶은 제출본입니다.
+환경 센서 및 통신 모듈을 하나의 파일에 묶은 제출본입니다.
 아래 각 _install 블록 안이 실제 모듈 소스이며 로직은 원본과 같습니다.
 /config.json 및 /certs/emqx-ca.crt는 별도 준비합니다. 비밀번호는 포함하지 않습니다.
 main.py 외 사용자 .py 모듈 없이 실행되며, umqtt.simple 등 환경 라이브러리는 필요합니다.
@@ -458,54 +458,117 @@ class ProvisioningChannel:
             return make_frame(ERROR, request_id, index, payload=error.code.encode())
 ''')
 
-# ===== mpu6050.py =====
-_install('mpu6050', '''
-import struct
+# ===== air_sensor.py =====
+_install('air_sensor', '''
+"""MicroPython I2C for ENS160+AHT21. Protocol references:
+https://github.com/sciosense/ENS160_driver
+https://github.com/Thinary/AHT_Sensor
+https://www.sciosense.com/wp-content/uploads/2023/12/ENS160-Datasheet.pdf
+"""
 import time
+import struct
+
+AHT = 0x38
+STATES = ('normal', 'warmup', 'initializing', 'invalid')
 
 
-class MPU6050:
-    ADDRESS = 0x68
-    ACCEL_LSB_PER_G = 16384
-    GYRO_LSB_PER_DPS = 131
+def decode_aht(data):
+    if len(data) != 7 or data[0] & 0x88 != 0x08:
+        raise OSError('AHT busy or uncalibrated')
+    crc = 0xff
+    for value in data[:6]:
+        crc ^= value
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x31 if crc & 0x80 else 0)) & 255
+    if crc != data[6]:
+        raise OSError('AHT CRC')
+    # Two packed 20-bit fields share the middle byte.
+    rh = int.from_bytes(data[1:4], 'big') >> 4
+    temp = int.from_bytes(data[3:6], 'big') & 0xfffff
+    return temp * 200 / 1048576 - 50, rh * 100 / 1048576
 
-    def __init__(self, i2c, address=ADDRESS):
-        self.i2c = i2c
-        self.address = address
-        self._buffer = bytearray(14)
+
+class AirSensor:
+    def __init__(self, bus):
+        self.bus = bus
+        self.addr = None
         self.initialize()
 
-    def _read_register(self, register):
-        return self.i2c.readfrom_mem(self.address, register, 1)[0]
-
-    def _write_register(self, register, value):
-        self.i2c.writeto_mem(self.address, register, bytes((value,)))
-
-    def identity(self):
-        return self._read_register(0x75)
-
     def initialize(self):
-        if self.identity() != 0x68:
-            raise OSError('Unexpected MPU6050 WHO_AM_I')
-        self._write_register(0x6B, 0x80)
-        time.sleep_ms(200)
-        self._write_register(0x6B, 0x01)
-        self._write_register(0x6C, 0x00)
-        self._write_register(0x1A, 0x03)
-        self._write_register(0x19, 49)
-        self._write_register(0x1B, 0x00)
-        self._write_register(0x1C, 0x00)
-        time.sleep_ms(100)
-        expected = ((0x6B, 0x01), (0x6C, 0x00), (0x1A, 0x03),
-                    (0x19, 49), (0x1B, 0x00), (0x1C, 0x00))
-        for register, value in expected:
-            if self._read_register(register) != value:
-                raise OSError('MPU6050 configuration mismatch: 0x%02X' % register)
+        devices = self.bus.scan()
+        if AHT not in devices:
+            raise OSError('AHT21 missing')
+        for addr in (0x53, 0x52):
+            if addr in devices and self.bus.readfrom_mem(addr, 0, 2) == b'\\x60\\x01':
+                self.addr = addr
+                break
+        else:
+            raise OSError('ENS160 missing')
+        if self.bus.readfrom_mem(self.addr, 0x10, 1)[0] != 2:
+            self.bus.writeto_mem(self.addr, 0x10, b'\\x01')
+            time.sleep_ms(20)
+            self.bus.writeto_mem(self.addr, 0x10, b'\\x02')
+        self.next_aht = 0
+        self.pending = False
+        self.climate = None
+        self.last_publish = 0
+        self.climate_ms = None
 
-    def read_raw(self):
-        self.i2c.readfrom_mem_into(self.address, 0x3B, self._buffer)
-        ax, ay, az, temperature, gx, gy, gz = struct.unpack('>7h', self._buffer)
-        return ax, ay, az, gx, gy, gz
+    def poll(self, ms):
+        # Trigger and fetch separately to keep BLE responsive.
+        if ms >= self.next_aht:
+            try:
+                if not self.pending:
+                    self.bus.writeto(AHT, b'\\xac\\x33\\x00')
+                    self.pending = True
+                    self.next_aht = ms + 100
+                    return
+                self.pending = False
+                self.next_aht = ms + 1900
+                self.climate = decode_aht(self.bus.readfrom(AHT, 7))
+                self.climate_ms = ms
+            except OSError:
+                self.pending = False
+                self.climate = None
+                self.climate_ms = None
+                self.next_aht = ms + 2000
+            if self.climate:
+                temp, rh = self.climate
+                compensation = struct.pack('<HH', int((temp + 273.15)*64), int(rh*512))
+                try:
+                    self.bus.writeto_mem(self.addr, 0x13, compensation)
+                    self.compensated = True
+                except OSError:
+                    self.compensated = False
+
+        age = ms - self.last_publish
+        if age < 500:
+            return
+        aqi = tvoc = eco2 = None
+        state = 'no_data'
+        try:
+            status = self.bus.readfrom_mem(self.addr, 0x20, 1)[0]
+            if status & 2:
+                state = STATES[(status >> 2) & 3]
+                raw = self.bus.readfrom_mem(self.addr, 0x21, 5)
+                if status & 0x40 or state == 'invalid' or not 1 <= raw[0] <= 5:
+                    state = 'invalid'
+                else:
+                    aqi, tvoc, eco2 = struct.unpack('<BHH', raw)
+            elif age < 1600:
+                return
+        except OSError:
+            if age < 1000:
+                return
+            state = 'error'
+        self.last_publish = ms
+        temp, rh = self.climate or (None, None)
+        return dict(temperature=round(temp, 1) if temp is not None else None,
+                    humidity=round(rh, 1) if rh is not None else None,
+                    aqi=aqi, tvoc=tvoc, eco2=eco2, ens_status=state,
+                    aht_status='ok' if self.climate else 'error',
+                    climate_age_ms=ms-self.climate_ms if self.climate else None,
+                    air_valid=state == 'normal' and bool(self.climate) and self.compensated)
 ''')
 
 # ===== ble_peripheral.py =====
@@ -1057,84 +1120,6 @@ class RGBLed:
         self.rgb = (0, 0, 0)
 ''')
 
-# ===== twin_orientation.py =====
-_install('twin_orientation', '''
-"""Window-mounted IMU: body +Y upward, front facing the room.
-
-alpha: signed relative heading about body Y (gyro integration, not compass).
-beta/gamma: gravity-based tilt angles, not a general 3D attitude solution.
-windowAngle: absolute relative heading, limited to 0..180 degrees.
-"""
-import math
-
-INTERVAL_MS = 200
-CALIBRATION_MS = 2000
-MAX_GAP_MS = 250
-
-
-class WindowOrientation:
-    def __init__(self):
-        self.reset()
-
-    def reset(self):
-        self.last_ms = None
-        self.calibration_start = None
-        self.bias_sum = 0.0
-        self.bias_count = 0
-        self.bias = 0.0
-        self.angle = 0.0
-        self.ready = False
-        self.previous_rate = 0.0
-        self.calibration_rates = None
-
-    def update(self, raw, elapsed_ms):
-        ax, ay, az = [v / 16384 for v in raw[:3]]
-        gx, gy, gz = [v / 131 for v in raw[3:]]
-        dt = None if self.last_ms is None else elapsed_ms - self.last_ms
-        if dt is not None and (dt <= 0 or dt > MAX_GAP_MS):
-            # Never integrate an unobserved scan/network pause as real rotation.
-            self.reset()
-        self.last_ms = elapsed_ms
-        if not self.ready:
-            gravity = ax * ax + ay * ay + az * az
-            # Some stationary MPU6050 units have several deg/s of zero bias.
-            # Detect changing rates, rather than rejecting that bias as motion.
-            rates = (gx, gy, gz)
-            stable = (self.calibration_rates is None or
-                      max(abs(a - b) for a, b in zip(rates, self.calibration_rates)) <= 1.5)
-            still = 0.81 <= gravity <= 1.21 and max(abs(v) for v in rates) <= 15 and stable
-            if not still:
-                self.calibration_start = None
-                self.bias_sum = 0.0
-                self.bias_count = 0
-                self.calibration_rates = rates if max(abs(v) for v in rates) <= 15 else None
-                return None
-            if self.calibration_start is None:
-                self.calibration_start = elapsed_ms
-                self.calibration_rates = rates
-            self.bias_sum += gy
-            self.bias_count += 1
-            if elapsed_ms - self.calibration_start < CALIBRATION_MS:
-                return None
-            self.bias = self.bias_sum / self.bias_count
-            self.ready = True
-            self.previous_rate = gy - self.bias
-        else:
-            rate = gy - self.bias
-            self.angle += (self.previous_rate + rate) * 0.5 * dt / 1000
-            self.previous_rate = rate
-        # Relative shortest heading, matching the phone's 0..180 angle contract.
-        heading = (self.angle + 180) % 360 - 180
-        scale = 180 / math.pi
-        return {
-            'ax': round(ax, 4), 'ay': round(ay, 4), 'az': round(az, 4),
-            'alpha': round(heading, 2),
-            'beta': round(math.atan2(-az, ay) * scale, 2),
-            'gamma': round(math.atan2(ax, math.sqrt(ay * ay + az * az)) * scale, 2),
-            'windowAngle': round(abs(heading), 2),
-        }
-''')
-
 # ===== mqtt_worker.py =====
 _install('mqtt_worker', '''
 """Single network worker: DNS/TLS never run on the sensor/BLE loop.
@@ -1371,17 +1356,17 @@ class MQTTWorker:
 # ===== app.py =====
 _install('app', '''
 import asyncio
-import struct
+import json
 import time
 
 from machine import I2C, Pin
 from ble_peripheral import BLEPeripheral
-from mpu6050 import MPU6050
+from air_sensor import AirSensor
 from provisioning import ProtocolError
 
 
 class SensorApp:
-    PERIOD_MS = 50
+    PERIOD_MS = 50  # poll interval, not the gas sampling rate
 
     def __init__(self, wifi=None, mqtt=None, settings=None):
         self.i2c = I2C(0, sda=Pin(8), scl=Pin(9), freq=100000)
@@ -1401,10 +1386,6 @@ class SensorApp:
         self.mode = 'ble'
         self._mqtt_session = ''
         self._mqtt_status_cache = None
-        self._mqtt_batch = []
-        self._mqtt_batch_context = None
-        self._twin = None
-        self._twin_next_publish = 0
         self._led = None
 
     def _mqtt_step(self):
@@ -1412,10 +1393,6 @@ class SensorApp:
             return
         online = (self._pending_wifi is None and self.wifi is not None
                   and self.wifi.status().get('connected', False))
-        context = (self.mode, online, self._scan_paused)
-        if context != self._mqtt_batch_context:
-            self._mqtt_batch = []
-            self._mqtt_batch_context = context
         if self._led is not None and self.mode == 'mqtt' and online and not self._scan_paused:
             angle = self.mqtt.take_command()
             if angle is not None:
@@ -1463,18 +1440,17 @@ class SensorApp:
     def _command(self, command):
         if command == b'stop':
             self.running = False
-            self._mqtt_batch = []
             if self.mqtt is not None:
                 self.mqtt.discard()
             self.ble.set_status(b'IDLE')
         elif command == b'start':
-            if self.mode == 'mqtt' and self._scan_paused:
+            if self.mode != 'mqtt' or self._scan_paused:
                 return
             if not self.running:
                 session = self.ble.session
                 try:
                     if self.sensor is None:
-                        self.sensor = MPU6050(self.i2c)
+                        self.sensor = AirSensor(self.i2c)
                     else:
                         self.sensor.initialize()
                 except OSError as error:
@@ -1486,7 +1462,6 @@ class SensorApp:
                 if not self.ble.connected or session != self.ble.session:
                     return
                 self._sequence = 0
-                self._mqtt_batch = []
                 self._elapsed = 0
                 self._last_tick = time.ticks_ms()
                 self._next_sample = 0
@@ -1494,11 +1469,6 @@ class SensorApp:
                     import os
                     self._mqtt_session = ''.join('%02x' % byte for byte in os.urandom(8))
                     self.mqtt.discard()
-                    self._twin = None
-                    if self._mqtt_settings.get('twin', False):
-                        from twin_orientation import WindowOrientation
-                        self._twin = WindowOrientation()
-                    self._twin_next_publish = 0
                 self.running = True
             self.ble.set_status(b'RUNNING')
         elif command in (b'mqtt', b'ble'):
@@ -1595,7 +1565,6 @@ class SensorApp:
             if op == 'wifi_scan':
                 result = self._scan_wifi()
             elif op == 'wifi_connect':
-                self._mqtt_batch = []
                 if self.mqtt is not None:
                     self.mqtt.discard()
                 result = self.wifi.begin_connect(request['ssid'], request['password'])
@@ -1627,53 +1596,16 @@ class SensorApp:
         self._last_tick = now
         if self._elapsed < self._next_sample:
             return
-        session = self.ble.session
-        try:
-            axes = self.sensor.read_raw()
-        except OSError as error:
-            print('Sensor read error:', error)
-            self.running = False
-            self._mqtt_batch = []
-            if self.mqtt is not None:
-                self.mqtt.discard()
-            if self.ble.connected and session == self.ble.session:
-                self.ble.set_status(b'ERROR:SENSOR')
+        self._next_sample = self._elapsed + self.PERIOD_MS
+        reading = self.sensor.poll(self._elapsed)
+        if reading is None:
             return
-        if self.mode == 'ble' and (session != self.ble.session or not self.ble.connected):
-            self.running = False
-            return
-        if self.mode == 'mqtt' and self._twin is not None:
-            import json
-            from twin_orientation import INTERVAL_MS
-            pose = self._twin.update(axes, self._elapsed)
-            if pose is not None and self._elapsed >= self._twin_next_publish:
-                # MicroPython's epoch varies by port. Publish explicit Unix ms.
-                epoch_offset = 946684800 if time.gmtime(0)[0] == 2000 else 0
-                pose['t'] = int((time.time() + epoch_offset) * 1000)
-                self.mqtt.enqueue(json.dumps(pose).encode())
-                self._twin_next_publish = self._elapsed + INTERVAL_MS
-        elif self.mode == 'mqtt':
-            from mqtt_publisher import sensor_sample, batch_payload
-            self._mqtt_batch.append(sensor_sample(
-                self._sequence, self._elapsed & 0xFFFFFFFF, axes))
-            if len(self._mqtt_batch) == 4:
-                samples, self._mqtt_batch = self._mqtt_batch, []
-                try:
-                    self.mqtt.enqueue(batch_payload(self._mqtt_settings['device_id'],
-                        self._mqtt_session, samples))
-                except (ValueError, TypeError):
-                    # A bad/oversized payload must not terminate BLE control.
-                    self.running = False
-                    self.mqtt.discard()
-                    self.ble.set_status(b'ERROR:COMMAND')
-                    return
-        else:
-            packet = struct.pack('<HI6h', self._sequence, self._elapsed & 0xFFFFFFFF, *axes)
-            self.ble.notify_data(packet)
-        self._sequence = (self._sequence + 1) & 0xFFFF
-        self._next_sample += self.PERIOD_MS
-        if self._next_sample <= self._elapsed:
-            self._next_sample = self._elapsed + self.PERIOD_MS
+        offset = 946684800 if time.gmtime(0)[0] == 2000 else 0
+        reading.update(source='esp32', kind='environment', seq=self._sequence,
+                       session_id=self._mqtt_session, elapsed_ms=self._elapsed,
+                       t=int((time.time() + offset) * 1000))
+        self.mqtt.enqueue(json.dumps(reading).encode())
+        self._sequence = (self._sequence + 1) & 0xffff
 
     async def run(self, duration_ms=None):
         started = time.ticks_ms()
@@ -1683,7 +1615,6 @@ class SensorApp:
                 await asyncio.sleep_ms(2)
         finally:
             self.running = False
-            self._mqtt_batch = []
             if self.mqtt is not None:
                 self.mqtt.close()
             if self._led is not None:

@@ -5,9 +5,9 @@
 
 ## 센서와 창문 연결
 
-- [제출용 main.py](submission/main.py)
+- [ESP32 발행기 소스 · ENS160 + AHT21 (submission/main.py)](submission/main.py)
 - [설정·실행 안내](submission/README.md)
-- [토픽·발췌 코드·색 매핑·AI 사용 내역](submission/REPORT.md)
+- [이전 창문·LED 과제 보고서](submission/REPORT.md)
 - 집 공기계가 보낸 `windowAngle`로 창짝을 회전한다. 30° 이상이면 열림, 25° 이하면 닫힘이다. 그 사이에서는 직전의 유효한 상태를 유지한다. 처음 연결하거나 수신이 끊긴 직후에 이 구간의 값만 들어오면 각도만 표시한다.
 - ESP32-S3는 같은 `khu/pcomp/5365/sensor` 토픽에 `kind=environment`로 ENS160의 AQI·TVOC·추정 CO₂와 AHT21의 온도·습도를 발행한다. 환경 데이터와 창문 각도는 수신 시각을 따로 기록한다.
 - 트윈은 MQTT로 수신만 한다. 과제용 제어판 메시지와 구형 각도 센서 메시지는 무시한다.
