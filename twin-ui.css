@@ -910,3 +910,10 @@ html[data-theme=light] .room #dustOpen[data-grade=high]{color:#98470a;background
  .room #history .graphTop{gap:3px}
  .room #history select,.room #reportBtn{font-size:11px;padding:3px}
 }
+.room #fanSetup{white-space:nowrap;padding:3px 0}
+.room #fanDialog{max-height:90dvh;overflow:auto;word-break:keep-all}
+.room #fanClose{margin-left:auto;background:var(--fog);color:inherit;width:38px;height:38px;border-radius:50%;font-size:24px}
+.room #fanDialog a{color:var(--link)}
+.room #fanDialog [hidden],.room #fanSetup[hidden]{display:none!important}
+.room #fanInfo{font-weight:650;line-height:1.55}
+.room #fanForm button:disabled{opacity:.6}

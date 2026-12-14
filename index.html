@@ -102,7 +102,7 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
 <div class="row"><i class="rotor"><svg><use href="#fan"/></svg></i><div><h2>환기 장치</h2><strong id="fanState" role="status">상태 미확인</strong></div>
 <button id="fanRefresh" aria-label="환기 상태 새로고침"><svg><use href="#refresh"/></svg></button></div>
 <div class="actions"><button id="fanOn" disabled>켜기</button><button id="fanOff" disabled>끄기</button></div>
-<div class="row"><small id="fanNote" role="status">상태 조회 중</small><a href="/setup" id="fanSetup" hidden>연결 설정</a></div>
+<div class="row"><small id="fanNote" role="status">상태 조회 중</small><button type="button" id="fanSetup" aria-haspopup="dialog" hidden>연결 설정</button></div>
 </section>
 <div class="phoneTabs">
 <button id="home"><svg viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>홈</button>
@@ -162,6 +162,19 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
 <p><a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">CAMS · Open-Meteo</a>　<a href="https://www.airkorea.or.kr/web/dustForecast" target="_blank" rel="noopener noreferrer">에어코리아 기준</a></p>
 </dialog>
 
+<dialog id="fanDialog" aria-labelledby="fanTitle">
+<div class="row"><h2 id="fanTitle">환기 장치 연결</h2><button type="button" id="fanClose" aria-label="닫기">×</button></div>
+<p>SmartThings에서 이름이 ‘환기’인 기기 한 대를 찾아요. 연결하면 상태만 조회하고, 켜기와 끄기는 실제 장치에 적용돼요.</p>
+<form id="fanForm" autocomplete="off">
+<div id="fanLogin">
+<a href="https://account.smartthings.com/tokens" target="_blank" rel="noopener noreferrer">삼성 개인 토큰 발급 ↗</a>
+<p>기기 목록 표시, 보기, 제어 권한을 선택하세요. 토큰은 이 탭에서만 사용하며 새로고침하면 다시 입력해야 해요.</p>
+<label>삼성 개인 토큰<input id="fanToken" type="password" autocomplete="off" spellcheck="false" maxlength="2048" required placeholder="개인 토큰 붙여넣기"></label>
+</div>
+<p id="fanInfo" role="status"></p>
+<button id="fanConnect" type="submit">연결 및 상태 확인</button>
+<button id="fanDisconnect" type="button" hidden>연결 해제</button>
+</form></dialog>
 <dialog id="connectDialog" aria-labelledby="connectTitle">
 <div class="row"><h2 id="connectTitle">센서 연결</h2><button id="dismiss" aria-label="닫기">×</button></div>
 <p>한 번 연결하면 두 기기의 값을 함께 받아요.</p>
@@ -205,7 +218,7 @@ themeButton.onclick = () => {
 import { Journal, intervals, points, stats, metrics } from './twin-journal.mjs';
 import { mountReport } from './twin-report.mjs';
 import { mountOutdoor, adaptAdvice } from './twin-outdoor.mjs';
-import { mountFan } from './twin-fan.mjs';
+import { mountFan } from './twin-fan.mjs?v=2';
 import { createEnvironmentPanel, VentilationAdvisor } from './twin-environment.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -331,8 +344,7 @@ function projectKey(broker,id){
   try{const u=new URL(broker);return u.host && !u.username && !u.password?u.host+'|'+id:null}
   catch{return null}
 }
-const localStream=location.origin==='http://127.0.0.1:5365' && location.hash==='#live';
-let historyProject=projectKey($('brokerInput').value,localStream?'5365':localStorage.getItem('khu_pcomp_id')||'5365');
+let historyProject=projectKey($('brokerInput').value,localStorage.getItem('khu_pcomp_id')||'5365');
 let log=new Journal(historyProject),demoLog=new Journal(),backgroundSamples=0;
 const visibleLog=()=>시뮬?demoLog:log;
 function recordReading(d,now){
@@ -656,22 +668,6 @@ $('disconnBtn').onclick=()=>{
   const old=client;client=null;old?.end(true);
   수신중단();연결표시('센서 연결');
 };
-// 이 노트북에서만 쓰는 읽기 전용 MQTT 중계
-if(typeof location!=='undefined' && location.origin==='http://127.0.0.1:5365' && location.hash==='#live'){
-  const stream=new EventSource('http://127.0.0.1:5366/events');
-  const bridge={get connected(){return stream.readyState===1},end(){stream.close()}};
-  client=bridge;
-  연결표시('연결 중');
-  stream.onmessage=e=>{
-    if(client!==bridge)return;
-    if(!subscribed){subscribed=true;연결표시('MQTT 연결됨','on');}
-    메시지수신(JSON.parse(e.data));
-  };
-  stream.onerror=()=>{
-    if(client!==bridge)return;
-    수신중단();연결표시('중계 연결 대기','err');
-  };
-}
 // 시뮬레이션은 로컬 입력만 사용한다. 실측은 별도의 수신기와 기록 배열에서 계속 처리한다.
 const demoDefaults={simAngle:0,simTemp:24,simHumidity:48,simAQI:4};
 const demoLevels=[[0,0],[430,35],[620,100],[1050,360],[1520,900],[2250,2600]];
