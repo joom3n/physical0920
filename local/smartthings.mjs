@@ -1,4 +1,4 @@
-import { setTimeout as delay } from 'node:timers/promises';
+const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
 
 export class FanError extends Error {}
 export const SPEED = 3;
@@ -7,7 +7,7 @@ export async function connectFan(token, request = fetch, pause = delay) {
   if (typeof token !== 'string' || !/^[!-~]{10,2048}$/.test(token)) throw new FanError('auth');
   async function api(path, payload) {
     const res = await request('https://api.smartthings.com/v1/devices' + path, {
-      method: payload ? 'POST' : 'GET', redirect:'error', signal:AbortSignal.timeout(6000),
+      method: payload ? 'POST' : 'GET', redirect:'error', credentials:'omit', cache:'no-store', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(6000),
       headers:{ Authorization:'Bearer ' + token, 'Content-Type':'application/json' },
       body: payload ? JSON.stringify(payload) : undefined
     });

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://api.smartthings.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>룸에어 · 환기 연결 테스트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172940;background:linear-gradient(165deg,#d9edff,#f4f8fc 65%);min-height:100vh;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
+main{width:min(92%,490px);margin:auto;padding:7vh 0}article{border-radius:26px;background:white;padding:clamp(20px,5vw,32px);box-shadow:0 12px 36px #23589110}
+header{font-weight:750;color:#175fc4;margin:0 4px 18px}h1{font-size:26px;letter-spacing:-.05em;margin:0 0 8px}p{margin:0 0 20px;color:#4b6076;font-size:14px}
+input,button{display:block;padding:14px;font:inherit;border-radius:14px;border:0;width:100%;background:#edf3fa;color:#2058a1}input{margin:7px 0 12px;border:1px solid #c5d8ef;background:white;color:#172940}
+button{font-weight:700;cursor:pointer}button.primary{background:#1766db;color:#fff}button:disabled{opacity:.48;cursor:default}
+section{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}#status{padding:16px;background:#eef6ff;border-radius:14px;color:#194f99;font-weight:650;margin-bottom:14px}
+small{display:block;margin:18px 0 0;font-size:13px;color:#536981}a{color:#185cbc} [hidden]{display:none!important}
+</style></head>
+<body><main><header>룸에어　/　SmartThings</header><article>
+<h1>환기 연결 테스트</h1>
+<p>내 계정에서 이름이 ‘환기’인 기기 한 대를 찾습니다. 연결하면 상태만 조회하고, 켜기와 끄기는 실제 기기에 적용됩니다.</p>
+<div id="status" role="status">연결 대기</div>
+<div id="login" hidden>
+<label for="token">삼성 개인 토큰</label>
+<input type="password" id="token" placeholder="개인 토큰 붙여넣기" autocomplete="off" maxlength="2048" spellcheck="false">
+<button class="primary" id="connect">연결 및 상태 확인</button>
+</div>
+<div id="controls" hidden>
+<section><button class="primary" id="on">켜기 · 풍량 3</button><button id="off">끄기</button>
+<button id="refresh">상태 새로고침</button><button id="clear">연결 해제</button></section>
+<small>연결을 해제해도 환기 장치는 계속 작동할 수 있어요. 필요하면 먼저 꺼 주세요.</small>
+</div>
+<small>토큰은 삼성 API에만 전송하며 이 탭의 메모리에서만 사용합니다. 공유 화면에서 입력하지 마세요. 새로고침하면 다시 연결해야 합니다.</small>
+<small><a href="./" target="_blank" rel="noopener noreferrer">트윈 새 탭에서 열기 ↗</a></small>
+</article></main><script type="module" src="./fan-test.mjs"></script></body></html>
