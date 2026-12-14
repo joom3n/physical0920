@@ -4,7 +4,7 @@
 아래 각 _install 블록 안이 실제 모듈 소스이며 로직은 원본과 같습니다.
 /config.json 및 /certs/emqx-ca.crt는 별도 준비합니다. 비밀번호는 포함하지 않습니다.
 main.py 외 사용자 .py 모듈 없이 실행되며, umqtt.simple 등 환경 라이브러리는 필요합니다.
-부팅 후 BLE 대기 상태입니다. 기존 PC 도구로 Wi-Fi 연결·MQTT 시작을 요청합니다.
+부팅 시 /wifi.local.json이 있으면 Wi-Fi 연결과 측정을 시작합니다. 없으면 BLE로 설정합니다.
 """
 import sys as _bundle_sys
 import gc as _bundle_gc
@@ -1380,6 +1380,11 @@ class SensorApp:
         self._next_sample = 0
         self.wifi = wifi
         self._pending_wifi = None
+        self._home_wifi = None
+        self._home_connecting = False
+        self._start_pending = False
+        self._next_check = None
+        self._wifi_retry = None
         self._scan_paused = False
         self.mqtt = mqtt
         self._mqtt_settings = settings
@@ -1437,8 +1442,54 @@ class SensorApp:
         self._mqtt_step()
         self.ble.set_status(b'IDLE')
 
-    def _command(self, command):
+    def _load_home_wifi(self):
+        # No local file means the original manual BLE workflow.
+        try:
+            with open('/wifi.local.json') as f:
+                cfg = json.load(f)
+            ssid, password = cfg['ssid'], cfg['password']
+            if not isinstance(ssid, str) or not ssid or not isinstance(password, str):
+                return
+            if self.wifi is None:
+                from wifi_manager import WiFiManager
+                self.wifi = WiFiManager()
+        except (OSError, ValueError, KeyError, TypeError):
+            return
+        self._set_mode('mqtt')
+        if self.mode == 'mqtt':
+            self._home_wifi = (ssid, password)
+            self._start_pending = True
+
+    def _home_step(self):
+        if self._home_wifi is None or self._pending_wifi is not None:
+            return
+        now = time.ticks_ms()
+        if self._next_check is not None and time.ticks_diff(now, self._next_check) < 0:
+            return
+        self._next_check = time.ticks_add(now, 1000)
+        if self._start_pending:
+            self._command(b'start', autonomous=True)
+            self._start_pending = not self.running
+        if self._wifi_retry is not None:
+            if time.ticks_diff(now, self._wifi_retry) < 0:
+                return
+            self._wifi_retry = None
+        if self._home_connecting:
+            result = self.wifi.poll()
+            if result is None:
+                return
+            self._home_connecting = False
+        elif not self.wifi.status().get('connected', False):
+            result = self.wifi.begin_connect(*self._home_wifi)
+            self._home_connecting = result is None
+        else:
+            return
+        if result is not None and not result.get('ok'):
+            self._wifi_retry = time.ticks_add(now, 10000)
+
+    def _command(self, command, autonomous=False):
         if command == b'stop':
+            self._start_pending = False
             self.running = False
             if self.mqtt is not None:
                 self.mqtt.discard()
@@ -1459,7 +1510,7 @@ class SensorApp:
                     if self.ble.connected and session == self.ble.session:
                         self.ble.set_status(b'ERROR:SENSOR')
                     return
-                if not self.ble.connected or session != self.ble.session:
+                if not autonomous and (not self.ble.connected or session != self.ble.session):
                     return
                 self._sequence = 0
                 self._elapsed = 0
@@ -1473,6 +1524,8 @@ class SensorApp:
             self.ble.set_status(b'RUNNING')
         elif command in (b'mqtt', b'ble'):
             self._set_mode(command.decode())
+            if self.mode == 'ble':
+                self._start_pending = False
         else:
             self.ble.set_status(b'ERROR:COMMAND')
 
@@ -1528,6 +1581,7 @@ class SensorApp:
         return result
 
     def _wifi_step(self):
+        self._home_step()
         if self._pending_wifi is not None:
             session, request_id = self._pending_wifi
             result = self.wifi.poll()
@@ -1565,6 +1619,11 @@ class SensorApp:
             if op == 'wifi_scan':
                 result = self._scan_wifi()
             elif op == 'wifi_connect':
+                # An explicit BLE connection takes priority until the next boot.
+                if self._home_connecting:
+                    self.wifi.cancel_connect()
+                    self._home_connecting = False
+                self._home_wifi = None
                 if self.mqtt is not None:
                     self.mqtt.discard()
                 result = self.wifi.begin_connect(request['ssid'], request['password'])
@@ -1610,6 +1669,7 @@ class SensorApp:
     async def run(self, duration_ms=None):
         started = time.ticks_ms()
         try:
+            self._load_home_wifi()
             while duration_ms is None or time.ticks_diff(time.ticks_ms(), started) < duration_ms:
                 self.step()
                 await asyncio.sleep_ms(2)
