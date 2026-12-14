@@ -7,9 +7,11 @@
 실내 공기질과 실외 미세먼지를 함께 보고 창문을 열지, 환기 장치를 켤지 결정할 수 있다.<br>
 SmartThings로 환기 장치를 조작하고 환기 전후의 공기질 변화를 비교할 수 있다.
 
+[**▶ 시연 영상 바로 보기 · 1분 58초**](https://joom3n.github.io/physical0920/demo.html)
+
 [![실제 창문이 44.6° 열린 상태를 보여 주는 3D 트윈과 실내 환경 그래프](assets/roomair.jpg)](https://joom3n.github.io/physical0920/demo.html)
 
-[**디지털 트윈**](https://joom3n.github.io/physical0920/) · [**시연 영상 1분 58초**](https://joom3n.github.io/physical0920/demo.html) · [**장비 없이 체험하기**](https://joom3n.github.io/physical0920/#demo) · [**ESP32 발행기**](submission/main.py)
+[**디지털 트윈**](https://joom3n.github.io/physical0920/) · [**장비 없이 체험하기**](https://joom3n.github.io/physical0920/#demo) · [**ESP32 발행기**](submission/main.py)
 
 ## 2. 실생활 유용 기능
 
@@ -21,7 +23,7 @@ SmartThings로 환기 장치를 조작하고 환기 전후의 공기질 변화�
 
 ## 3. 사용법
 
-[트윈 열기](https://joom3n.github.io/physical0920/) · [공기계 센서 페이지](https://joom3n.github.io/physical0920/phone-publish.html) · [ESP32 발행기 · submission/main.py](submission/main.py) · [시연 영상 MP4](assets/roomair-demo.mp4)
+[트윈 열기](https://joom3n.github.io/physical0920/) · [공기계 센서 페이지](https://joom3n.github.io/physical0920/phone-publish.html) · [ESP32 발행기 · submission/main.py](submission/main.py) · [▶ 시연 영상 바로 보기](https://joom3n.github.io/physical0920/demo.html)
 
 ### 장비 없이 체험하기
 
@@ -38,7 +40,7 @@ SmartThings로 환기 장치를 조작하고 환기 전후의 공기질 변화�
 | 복사한 사이트에서 열 페이지 | 상대 경로 |
 | --- | --- |
 | 디지털 트윈과 시뮬레이션 | [index.html](index.html) · `./index.html#demo` |
-| 시연 영상 | [demo.html](demo.html) · [MP4 파일](assets/roomair-demo.mp4) |
+| 시연 영상 | `./demo.html` · `assets/roomair-demo.mp4` |
 | 공기계 발행기 | [phone-publish.html](phone-publish.html) |
 
 위쪽의 공개 링크는 원래 제출 주소다. 새 사이트에서는 위 표의 경로를 배포한 주소 뒤에 붙인다. `assets/`의 파일 이름은 대소문자까지 유지한다. 실측 연결에는 본인의 계정을 사용하고 `secrets.py`, `config.json`, MQTT 비밀번호와 SmartThings 토큰은 저장소에 올리지 않는다.
@@ -64,7 +66,7 @@ SmartThings로 환기 장치를 조작하고 환기 전후의 공기질 변화�
 - **환경 변화**에서 추정 CO₂, TVOC, 온도, 습도와 최근 10분·30분·1시간을 선택한다. 최저·평균·최고는 표시 구간의 유효 표본 기준이고, 변화량은 마지막 연속 구간의 처음과 끝을 비교한다. 습도 차이는 %p로 표시한다. 초록색 배경은 창문 열림, 보라색은 장치 가동 구간이다.
 - **환기 기록**에서 오늘과 어제의 창문 개방 시간, 장치 가동 시간, AQI 4 이상 지속 시간과 이력을 확인하고 이력 CSV를 저장한다. 실시간 그래프와 별도로 하루 요약은 대화상자를 열거나 새로 집계할 때 갱신된다. 이미 켜진 장치나 열려 있던 창문은 관측 시점부터만 집계한다. 장치 전원 확인은 30초, 폰·환경 유효시간은 최대 5초로 제한한다.
 
-### 영상에서 확인할 장면
+### [▶ 시연 영상에서 확인할 장면](https://joom3n.github.io/physical0920/demo.html)
 
 | 시각 | 장면 |
 | --- | --- |
@@ -86,7 +88,7 @@ SmartThings로 환기 장치를 조작하고 환기 전후의 공기질 변화�
 | [twin-outdoor.mjs](twin-outdoor.mjs) | 도시별 실외 미세먼지 조회 및 환기 방법 안내 |
 | [twin-fan.mjs](twin-fan.mjs) · [smartthings.mjs](smartthings.mjs) | 가상 장치와 실물 제어 분리, 전원 및 풍량 조회와 명령 전송 |
 | [twin-journal.mjs](twin-journal.mjs) · [twin-report.mjs](twin-report.mjs) | 실측 기록 저장, 날짜별 집계 및 CSV 내보내기 |
-| [demo.html](demo.html) | 시연 영상 재생 및 장면 이동 |
+| `demo.html` | [시연 영상 재생 및 장면 이동](https://joom3n.github.io/physical0920/demo.html) |
 
 ### 자산 출처
 
