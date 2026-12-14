@@ -18,7 +18,7 @@ ESP32-S3는 ENS160으로 공기질을, AHT21로 온도와 상대습도를 측정
 - `pc_support/`: BLE로 Wi-Fi 연결·측정 시작/정지를 요청하는 PC 도구. 실제 Wi-Fi/MQTT 설정 파일은 포함하지 않는다.
 - `SOURCE_SHA256.txt`: 통합한 원본 소스의 해시.
 
-보드 환경은 ESP32-S3 SuperMini, MicroPython 1.29.0, `umqtt.simple` 1.8.0 및 설치된 MicroPython ssl 라이브러리다. ENS160과 AHT21의 I2C는 SDA=GPIO8/SCL=GPIO9, 내장 RGB NeoPixel은 실제 색 테스트로 확인한 GPIO48이다. PC 도구는 Windows와 Python 3.11 이상, Bleak 3.x를 사용한다.
+보드 환경은 ESP32-S3 SuperMini, MicroPython 1.29.0, `umqtt.simple` 1.8.0 및 설치된 MicroPython ssl 라이브러리다. ENS160과 AHT21의 I2C는 SDA=GPIO8/SCL=GPIO9, 내장 RGB NeoPixel은 실제 색 테스트로 확인한 GPIO48이다. PC 도구는 Windows와 Python 3.11 이상, Bleak 3.0.2를 사용한다.
 
 ESP32를 재시작한 뒤 PC에서 별도 시작 명령 없이 MQTT 측정값이 연속으로 들어오는 것을 확인했다. BLE로 수동 시작과 정지도 가능하다.
 
