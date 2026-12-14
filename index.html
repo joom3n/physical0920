@@ -63,12 +63,15 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
 </section>
 <section id="advice" class="panel" aria-label="환기 안내">
 <i><svg><use href="#fan"/></svg></i>
-<div><strong id="adviceTitle" role="status">환기 판단 대기</strong><small id="adviceText">공기질 측정값을 기다리고 있어요.</small></div>
+<div><strong id="adviceTitle" role="status">환기 판단 대기</strong><small id="adviceText">공기질 측정값을 기다리고 있어요.</small>
+<button id="dustOpen" aria-haspopup="dialog">실외 먼지 조회 중 ›</button></div>
 <button id="compare" aria-haspopup="dialog"><span>환기 전후 비교</span><small id="delta"></small><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
 </section>
 <section id="history" class="panel">
-<div class="row"><h2><svg><use href="#wind"/></svg>공기질 변화 <small>추정 CO₂ · ppm</small></h2>
-<span id="periodNote"></span><select id="range" aria-label="기록 기간"><option value="10">최근 10분</option><option value="30">최근 30분</option><option value="60" selected>최근 1시간</option></select></div>
+<div class="row graphTop"><h2><svg><use href="#wind"/></svg>환경 변화</h2>
+<select id="metric" aria-label="그래프 항목"><option value="eco2">추정 CO₂ · ppm</option><option value="tvoc">TVOC · ppb</option><option value="temperature">온도 · °C</option><option value="humidity">습도 · %</option></select>
+<span id="periodNote"></span><button id="reportBtn" aria-haspopup="dialog">환기 기록 ›</button><select id="range" aria-label="기록 기간"><option value="10">최근 10분</option><option value="30">최근 30분</option><option value="60" selected>최근 1시간</option></select></div>
+<div id="graphSummary"><span id="trendStats"></span><span id="bands"><i></i>창문 <i></i>장치</span></div>
 <div id="plot"><canvas id="trend" role="img" aria-label="추정 이산화탄소 변화"></canvas><small id="empty">센서를 연결하면 기록이 시작돼요</small></div>
 </section></div>
 <aside id="device">
@@ -136,7 +139,29 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
 <p>장치가 켜지고 꺼진 것을 확인한 시점의 유효한 센서값을 비교해요. 다른 앱에서 조작하면 확인 시각에 차이가 생길 수 있어요. 추정 CO₂는 가스 센서가 계산한 값이에요. 창문이나 실내 활동도 측정에 영향을 줘요.</p>
 </details>
 </dialog>
-<dialog id="chartDialog"><form method="dialog"><button aria-label="닫기">×</button></form></dialog>
+<dialog id="chartDialog" aria-labelledby="reportTitle">
+<div class="row reportHead"><h2 id="reportTitle">환기 기록</h2><form method="dialog"><button aria-label="기록 닫기">×</button></form></div>
+<div id="chartSlot"></div>
+<section id="dayCard">
+<div class="row"><h3>하루 요약</h3><select id="reportDay" aria-label="집계 날짜"><option value="0">오늘</option><option value="-1">어제</option></select><button id="updateReport" aria-label="다시 집계"><svg><use href="#refresh"/></svg></button></div>
+<div id="totals"><div>창문 열림<b id="total-window">—</b></div><div>장치 가동<b id="total-fan">—</b></div><div>공기질 나쁨 이상<b id="total-poor">—</b></div></div>
+<p id="reportInfo"></p>
+<div class="row"><h3>환기 이력 <small id="eventCount"></small></h3><button id="reportExport" disabled>CSV 저장 ↓</button></div>
+<div id="eventList"></div><button id="moreEvents" hidden>이전 기록 더보기</button>
+<p>창문과 장치 사용 시간은 각각 집계해요. 수신이 끊긴 시간은 제외하고, 확인할 수 없는 항목은 —로 표시해요. 그래프는 선택한 날짜와 관계없이 최근 구간을 보여줘요. 화살표는 중간에 끊기지 않은 마지막 구간의 처음과 끝을 비교해요.</p>
+</section>
+</dialog>
+<dialog id="dustDialog" aria-labelledby="dustTitle">
+<div class="row reportHead"><h2 id="dustTitle">실외 미세먼지</h2><form method="dialog"><button aria-label="실외 정보 닫기">×</button></form></div>
+<div class="row" id="cityWrap"><label for="dustCity">조회 지역</label><select id="dustCity"></select><button id="dustRetry" aria-label="실외 미세먼지 새로고침"><svg><use href="#refresh"/></svg></button></div>
+<div class="row" id="demoDustWrap" hidden><label for="demoDust">실외 예시</label><select id="demoDust"><option value="0">좋음</option><option value="1" selected>보통</option><option value="2">나쁨</option><option value="3">매우 나쁨</option><option value="4">정보 없음</option></select></div>
+<div class="outValues"><div>초미세먼지 · PM2.5<b id="dustFine">—</b></div><div>미세먼지 · PM10<b id="dustCoarse">—</b></div></div>
+<p id="dustCaption" role="status"></p>
+<p>단위는 μg/m³예요. 도시 대표 지점의 모델 추정치이며, 집 앞 측정소와 차이가 있을 수 있어요. 15분마다 갱신을 시도해요.</p>
+<p>에어코리아의 일평균 등급 경계를 현재 추정치에 적용한 참고용 분류예요. PM2.5가 35 또는 PM10이 80을 넘으면 창문 환기 권유를 보류해요. 실내 AQI와는 따로 판단해요.</p>
+<p><a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">CAMS · Open-Meteo</a>　<a href="https://www.airkorea.or.kr/web/dustForecast" target="_blank" rel="noopener noreferrer">에어코리아 기준</a></p>
+</dialog>
+
 <dialog id="connectDialog" aria-labelledby="connectTitle">
 <div class="row"><h2 id="connectTitle">센서 연결</h2><button id="dismiss" aria-label="닫기">×</button></div>
 <p>한 번 연결하면 두 기기의 값을 함께 받아요.</p>
@@ -177,6 +202,9 @@ themeButton.onclick = () => {
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js"></script>
 
 <script type="module">
+import { Journal, intervals, points, stats, metrics } from './twin-journal.mjs';
+import { mountReport } from './twin-report.mjs';
+import { mountOutdoor, adaptAdvice } from './twin-outdoor.mjs';
 import { mountFan } from './twin-fan.mjs';
 import { createEnvironmentPanel, VentilationAdvisor } from './twin-environment.mjs';
 import * as THREE from 'three';
@@ -297,26 +325,44 @@ function gauge(){
 new MutationObserver(gauge).observe($('aqi'),{childList:true});
 new MutationObserver(()=>document.querySelector('.ventilation').classList.toggle('running',$('fanState').textContent.startsWith('켜짐'))).observe($('fanState'),{childList:true});
 // 실제 기록과 시연용 예시를 분리한다. 센서가 끊긴 구간에는 선을 잇지 않는다.
-const live=[], demo=[];
 const chart=$('trend'), ctx=chart.getContext('2d');
 const hhmm=ms=>new Date(ms).toTimeString().slice(0,5);
-let historyProject='',lastChart=0;
-let breakBefore=false, backgroundSamples=0;
+function projectKey(broker,id){
+  try{const u=new URL(broker);return u.host && !u.username && !u.password?u.host+'|'+id:null}
+  catch{return null}
+}
+const localStream=location.origin==='http://127.0.0.1:5365' && location.hash==='#live';
+let historyProject=projectKey($('brokerInput').value,localStream?'5365':localStorage.getItem('khu_pcomp_id')||'5365');
+let log=new Journal(historyProject),demoLog=new Journal(),backgroundSamples=0;
+const visibleLog=()=>시뮬?demoLog:log;
 function recordReading(d,now){
   liveAdvisor.sample(d,now);
-  // 시뮬레이션 중 화면에 보이는 등급과 무관하게 실제 패킷을 검증한다.
-  if(!d || !liveAdvisor.current(now)){breakBefore=true;return;}
-  live.push([now,d.eco2,breakBefore]);
-  breakBefore=false;
-  while(live.length && live[0][0]<=now-3600000)live.shift();
-  if(시뮬)backgroundSamples++;
-  else drawHistory();
+  log.air(d,now);
+  if(시뮬 && d && liveAdvisor.current(now))backgroundSamples++;
+  if(!시뮬)drawHistory();
+}
+function drawBands(data,now,span,x,h){
+  for(const [kind,color,ttl] of [['window','#17bf8f25',5000],['fan','#9b78f52b',30000]]){
+    ctx.fillStyle=color;
+    for(const s of intervals(data[kind],now-span,now,ttl)){
+      ctx.fillRect(x(s.start),18,Math.max(1,x(s.end)-x(s.start)),h-42);
+    }
+  }
 }
 function drawHistory(){
   const w=chart.clientWidth,h=chart.clientHeight;
   if(!w||!h)return;
   const now=Date.now(), limit=Number($('range').value)*60000;
-  const samples=(시뮬?demo:live).filter(([t])=>t>=now-limit);
+  const data=visibleLog().data,key=$('metric').value,[name,suffix]=metrics[key];
+  const samples=points(data.air,key,now-limit,now),summary=stats(samples,now);
+  const current=data.air.at(-1);
+  const fresh=(시뮬?!demoPaused:subscribed) && current?.[key]!=null && current.until>now;
+  const delta=fresh?summary?.change:null;
+  const elapsed=summary?.elapsed;
+  const deltaTime=elapsed>=60000?Math.floor(elapsed/60000)+'분':Math.floor(elapsed/1000)+'초';
+  const arrow=delta>0?'↑':delta<0?'↓':'→';
+  write('trendStats',summary?'최저 '+summary.min+'　평균 '+summary.mean+'　최고 '+summary.max+
+    (delta==null?'':'　'+deltaTime+' '+arrow+' '+Math.abs(delta)+(key==='humidity'?'%p':suffix)):'기록 대기');
   // 실측 초기에는 기록된 길이에 맞춰 축을 늘린다. 수신 중단 시간도 축에 포함한다.
   const age=samples.length?now-samples[0][0]:limit;
   const span=Math.min(limit,Math.max(60000,Math.ceil(age/60000)*60000));
@@ -325,19 +371,22 @@ function drawHistory(){
   const pixel=Math.min(devicePixelRatio,2);
   chart.width=w*pixel;chart.height=h*pixel;ctx.scale(pixel,pixel);
   $('empty').hidden=!!samples.length;
-  $('empty').textContent=$('airState').textContent==='수신 대기'?'센서를 연결하면 기록이 시작돼요':'유효한 공기질 측정값을 기다리고 있어요';
+  $('empty').textContent=$('airState').textContent==='수신 대기'?'센서를 연결하면 기록이 시작돼요':name+' 유효값을 기다리고 있어요';
   const dark=document.documentElement.dataset.theme==='dark';
   const values=samples.map(p=>p[1]);
-  const lo=values.length?Math.min(...values):450,hi=values.length?Math.max(...values):750;
-  const unit=hi-lo>300?100:25;
-  const bottom=Math.max(0,Math.floor((lo-unit)/unit)*unit);
-  const step=Math.max(50,Math.ceil((hi+unit-bottom)/(4*unit))*unit);
+  const [low,high]={eco2:[400,700],temperature:[18,28],humidity:[30,70],tvoc:[0,200]}[key];
+  const lo=values.length?Math.min(...values):low,hi=values.length?Math.max(...values):high;
+  const climate=key==='temperature'||key==='humidity';
+  const unit=climate?(hi-lo>8?1:.2):hi-lo>300?100:hi-lo>60?25:5;
+  const bottom=Math.max(key==='temperature'?-60:0,Math.floor((lo-unit)/unit)*unit);
+  const step=Math.max(unit,Math.ceil((hi+unit-bottom)/(4*unit))*unit);
   const x=t=>38+(w-69)*(t-now+span)/span;
+  drawBands(data,now,span,x,h);
   const y=v=>h-24-(v-bottom)/(step*4)*(h-46);
   ctx.font='12px system-ui';ctx.fillStyle=dark?'#abb9cc':'#64748b';ctx.textAlign='right';
   for(let i=0;i<5;i++){
     const v=bottom+i*step;
-    ctx.fillText(v,32,y(v)+4);ctx.fillRect(38,y(v),0,0);
+    ctx.fillText(+v.toFixed(1),33,y(v)+4);ctx.fillRect(38,y(v),0,0);
     ctx.strokeStyle=dark?'#ffffff19':'#25477618';ctx.beginPath();ctx.moveTo(38,y(v));ctx.lineTo(w-29,y(v));ctx.stroke();
   }
   ctx.textAlign='center';
@@ -360,14 +409,16 @@ function drawHistory(){
       start=i+1;
     }
   }
-  const [t,v]=samples.at(-1),label=(시뮬?(demoPaused?'마지막 예시 ':'예시 '):now-t>=5000?'마지막 ':'')+v+' ppm';
+  const [t,v]=samples.at(-1);
+  const label=(시뮬?(!fresh?'마지막 예시 ':'예시 '):!fresh?'마지막 ':'')+v+' '+suffix;
   ctx.font='bold 12px system-ui';
   const width=ctx.measureText(label).width+18,left=Math.min(w-width,Math.max(38,x(t)-width/2)),top=Math.max(advisor.marks.some(m=>m.time>=now-span && Math.abs(x(m.time)-x(t))<90)?30:0,y(v)-32);
   ctx.fillStyle='#2069cb';ctx.beginPath();ctx.roundRect(left,top,width,23,8);ctx.fill();
   ctx.fillStyle='white';ctx.fillText(label,left+width/2,top+16);
-  chart.setAttribute('aria-label','추정 CO₂ '+label+' · '+hhmm(t));
+  chart.setAttribute('aria-label',name+' '+label+' · '+hhmm(t));
 }
 function refreshPreview(){
+  if(시뮬 && advisor.power && Date.now()-(demoLog.data.fan.at(-1)?.t??0)>=10000)demoLog.fan(advisor.power);
   $('phoneTime').textContent=hhmm(Date.now());
   $('backgroundCount').hidden=!시뮬 || (!client && !backgroundSamples);
   write('backgroundCount',(liveAdvisor.current(Date.now())?'실측 기록 중':'실측 대기')+' · '+backgroundSamples+'건');
@@ -375,21 +426,11 @@ function refreshPreview(){
   $('phoneStatus').dataset.state=시뮬?'demo':fresh?'live':'waiting';
   const status=시뮬?(demoPaused?'예시 수신 중단':'시뮬레이션'):fresh?'실시간':subscribed?'수신 대기':'연결 대기';
   if($('phoneStatus').textContent!==status)$('phoneStatus').textContent=status;
-  if(시뮬 && !demoPaused && advisor.current(Date.now()) && Date.now()-lastChart>=900){
-    lastChart=Date.now();
-    demo.push([lastChart,Number($('eco2').textContent)]);
-    while(demo.length>3700)demo.shift();
-  }
-  if(시뮬 && !demoPaused && demo.length && advisor.current(Date.now()) && demo.at(-1)[1]!==Number($('eco2').textContent)){
-    lastChart=Date.now();
-    demo.push([lastChart,Number($('eco2').textContent)]);
-  }
-  if(!시뮬){demo.length=0;lastChart=0;}
   updateAdvice();
   drawHistory();
 }
 new ResizeObserver(drawHistory).observe($('plot'));
-$('range').onchange=drawHistory;
+$('metric').onchange=$('range').onchange=drawHistory;
 $('theme').addEventListener('click',drawHistory);
 
 setInterval(refreshPreview,1000);
@@ -411,12 +452,8 @@ $('full').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('bigScene'))$('full').click();});
 $('home').onclick=()=>{setView(false);viewport.scrollIntoView({behavior:'smooth',block:'nearest'});};
-$('records').onclick=()=>{
-  $('chartDialog').append($('history'));
-  $('chartDialog').showModal();
-};
-$('chartDialog').onclose=()=>viewport.parentElement.append($('history'));
-
+mountReport($,visibleLog,()=>Boolean(시뮬),drawHistory);
+const outdoor=mountOutdoor($,()=>Boolean(시뮬),updateAdvice);
 
 let liveAdvisor=new VentilationAdvisor(), advisor=liveAdvisor;
 const duration=ms=>{
@@ -430,7 +467,7 @@ function write(id,text){
 function updateAdvice(){
   const now=Date.now(),demoMode=Boolean(시뮬);
   const open=마지막수신!==null && now-마지막수신<창문유효시간 ? 창문열림 : null;
-  const tip=advisor.advice(now,open,demoMode),s=advisor.session;
+  const tip=adaptAdvice(advisor.advice(now,open,demoMode),open,outdoor.show()),s=advisor.session;
   if(tip.tone==='wait'){
     const label=$('airState').textContent;
     if(label==='환기 판단 불가'){
@@ -475,6 +512,7 @@ function updateAdvice(){
 $('compare').onclick=()=>{$('comparison').showModal();updateAdvice();};
 $('closeCompare').onclick=()=>$('comparison').close();
 function fanConfirmed(power){
+  visibleLog().fan(power);
   advisor.confirm(power,Date.now(),Boolean(시뮬));
   updateAdvice();
   drawHistory();
@@ -496,7 +534,7 @@ function drawMarks(now,span,x,h,w,dark){
 }
 
 const air = createEnvironmentPanel($, recordReading, ()=>!시뮬);
-const demoAir = createEnvironmentPanel($, (d,now)=>advisor.sample(d,now), ()=>Boolean(시뮬));
+const demoAir = createEnvironmentPanel($, (d,now)=>{advisor.sample(d,now);demoLog.air(d,now)}, ()=>Boolean(시뮬));
 let 시뮬 = null;
 let demoPaused=false, savedAngle=0;
 
@@ -548,13 +586,17 @@ function 수신중단() {
   if (!시뮬) lost = true;
   subscribed = false;
   if (!시뮬) 창문대기();
+  log.disconnect();
   air.disconnected();
 }
 function 메시지수신(d) {
   if (d?.source === 'esp32' && d.kind === 'environment') {
     air.accept(d);
   }
-  else if (!시뮬 && d?.source === 'phone' && d.kind !== 'environment') 각도반영(d.windowAngle);
+  else if (d?.source === 'phone' && d.kind !== 'environment'){
+    log.angle(d.windowAngle);
+    if(!시뮬)각도반영(d.windowAngle);
+  }
 }
 $('settings').onclick = $('openSensors').onclick = ()=>$('connectDialog').showModal();
 $('dismiss').onclick = ()=>$('connectDialog').close();
@@ -562,19 +604,22 @@ $('idInput').value = localStorage.getItem('khu_pcomp_id') || '5365';
 $('credentials').onsubmit = event=>{
   event.preventDefault();
   const id=$('idInput').value.trim(), broker=$('brokerInput').value.trim();
-  if (!id || !/^wss:\/\/.+\/mqtt$/.test(broker)) {
+  if (!id || !/^wss:\/\/.+\/mqtt$/.test(broker) || !projectKey(broker,id)) {
     $('connectionInfo').textContent='프로젝트 ID와 WSS 주소를 확인해 주세요.'; return;
   }
   localStorage.setItem('khu_pcomp_id',id);
   const username=$('mqttUser').value.trim(),password=$('mqttPassword').value;
-  if (typeof historyProject !== 'undefined' && historyProject!==broker+'|'+id) {
-    historyProject=broker+'|'+id;
-    live.length=0; backgroundSamples=0;
+  const key=projectKey(broker,id);
+  if (historyProject!==key) {
+    log.disconnect();log.air(null);log.fan(null);
+    historyProject=key;
+    log=new Journal(key);backgroundSamples=0;
     liveAdvisor=new VentilationAdvisor();
     if(!시뮬){advisor=liveAdvisor;resetFan();}
   }
   const old=client;client=null;old?.end(true);
   subscribed=false;
+  log.disconnect();
   air.reset();
   if (!시뮬) { 마지막수신=null;창문대기(); }
   const active=client=mqtt.connect(broker,{
@@ -638,6 +683,7 @@ function sendDemo(){
   $('simAngleValue').textContent=angle+'°';
   $('simTempValue').textContent=temperature+'°C';
   $('simHumidityValue').textContent=humidity+'%';
+  demoLog.angle(angle);
   각도반영(angle);
   demoAir.accept({source:'esp32',kind:'environment',t:Date.now(),temperature,humidity,aqi,eco2,tvoc,
     ens_status:'normal',aht_status:'ok',air_valid:true,climate_age_ms:0},true);
@@ -652,12 +698,13 @@ function setDemoPaused(paused){
 }
 function clearInputs(){
   마지막수신=null;창문대기();demoAir.reset();
-  demo.length=0;lastChart=0;
+  demoLog=new Journal();
 }
 function startDemo(){
   advisor=new VentilationAdvisor();
   clearInputs();
   for(const [key,value] of Object.entries(demoDefaults))$(key).value=String(value);
+  outdoor.reset();
   setDemoPaused(false);
   resetFan();
   sendDemo();
@@ -679,10 +726,12 @@ $('simBtn').onclick=()=>{
     advisor=liveAdvisor;
     air.refresh();
     목표각=savedAngle;
+    outdoor.load();
     resetFan();
   } else {
     backgroundSamples=0;
     savedAngle=목표각;
+    log.fan(null);
     시뮬=setInterval(sendDemo,1000);
     startDemo();
   }
@@ -691,6 +740,7 @@ $('simBtn').onclick=()=>{
   refreshPreview();
 };
 if(typeof location!=='undefined' && location.hash==='#demo')$('simBtn').click();
+else outdoor.load();
 
 </script>
 </body>

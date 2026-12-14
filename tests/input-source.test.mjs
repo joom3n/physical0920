@@ -1,3 +1,4 @@
+import {Journal} from '../twin-journal.mjs';
 import {VentilationAdvisor} from '../twin-environment.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +28,8 @@ function setup(){
   const $=id=>elements[id], handlers={}, events={}, timers=new Map(), env=[];
   const client={connected:true,on:(e,fn)=>handlers[e]=fn,subscribe:(topic,cb)=>cb(null,[{qos:0}]),end(){}};
   let now=10000,serial=0;
-  const context=vm.createContext({$,VentilationAdvisor,demo:[],lastChart:0,refreshPreview(){},recordReading(){},backgroundSamples:0,liveAdvisor:new VentilationAdvisor(),advisor:new VentilationAdvisor(),fanConfirmed(){},clientMock:client,목표각:0,창문열림:null,Date:{now:()=>now},
+  const context=vm.createContext({$,URL,Journal,log:new Journal(),demoLog:new Journal(),outdoor:{load(){},reset(){}},
+    historyProject:'test',projectKey:()=> 'test',VentilationAdvisor,refreshPreview(){},recordReading(){},backgroundSamples:0,liveAdvisor:new VentilationAdvisor(),advisor:new VentilationAdvisor(),fanConfirmed(){},clientMock:client,목표각:0,창문열림:null,Date:{now:()=>now},
     document:{addEventListener:(e,fn)=>events[e]=fn},
     mqtt:{connect:()=>client},localStorage:{getItem:()=>null,setItem(){}},
     setInterval(fn){timers.set(++serial,fn);return serial;},clearInterval:id=>timers.delete(id),
