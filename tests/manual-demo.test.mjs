@@ -23,7 +23,7 @@ function start(t){
   const send=(seq,eco2,extra={},retain=false)=>handlers.message('sensor',JSON.stringify({
     t:Date.now(),source:'esp32',kind:'environment',seq,eco2,aqi:2,tvoc:100,temperature:27,humidity:43,
     aht_status:'ok',climate_age_ms:0,ens_status:'normal',air_valid:true,...extra}),{retain});
-  return {$,send,handlers,liveAdvisor,get live(){return c.log.data.air.filter(r=>r.eco2!=null)},journal:c.log};
+  return {$,send,handlers,liveAdvisor,get demo(){return c.advisor},get live(){return c.log.data.air.filter(r=>r.eco2!=null)},journal:c.log};
 }
 test('background readings remain independent during manual demo, pause, reset and exit',t=>{
   const session=start(t),{$,send,liveAdvisor}=session;
@@ -49,7 +49,7 @@ test('background readings remain independent during manual demo, pause, reset an
 });
 test('real disconnect during demo cannot revive stale sensor values on exit',t=>{
   const session=start(t),{$,send,handlers}=session;
-  send(1,610);$('simBtn').onclick();handlers.offline();
+  send(1,610);$('simBtn').onclick();$('simAuto').onclick();handlers.offline();
   t.mock.timers.tick(6000);
   assert.equal($('eco2').textContent,1520);
   $('simBtn').onclick();
@@ -69,4 +69,31 @@ test('real graph keeps recording through rollover while demo is visible',t=>{
   $('simBtn').onclick();
   assert.deepEqual(session.live.map(p=>p.eco2),[610,620,630]);
   assert.equal($('eco2').textContent,630);
+});
+
+test('demo air responds to window, fan and both, with bounded jitter and no real samples',t=>{
+  const s=start(t),{$}=s;
+  const tick=n=>{for(let i=0;i<n;i++)t.mock.timers.tick(1000);return s.demo.current(Date.now())};
+  const scenario=(angle,fan)=>{
+    $('simReset').onclick();
+    $('simAngle').value=String(angle);$('simAngle').oninput();
+    s.demo.confirm(fan,Date.now(),true);
+    return tick(8);
+  };
+  $('simBtn').onclick();
+  const closed=scenario(0,'off'),open=scenario(30,'off'),fan=scenario(0,'on'),both=scenario(90,'on');
+  assert.ok(Math.abs(closed.eco2-1520)<=8);
+  assert.ok(open.eco2<closed.eco2 && open.tvoc<closed.tvoc);
+  assert.ok(fan.eco2<closed.eco2 && fan.aqi<4);
+  assert.ok(both.eco2<fan.eco2 && both.tvoc<open.tvoc);
+  const floor=tick(20);
+  assert.equal(floor.aqi,1);
+  assert.ok(Math.abs(floor.eco2-430)<=8);
+  $('simAngle').value='0';$('simAngle').oninput();s.demo.confirm('off',Date.now(),true);
+  assert.ok(tick(10).eco2>floor.eco2);
+  $('simAuto').onclick();
+  assert.equal(tick(5).eco2,1520);
+  $('simAQI').value='2';$('simAQI').oninput();
+  assert.equal(tick(5).eco2,620);
+  assert.equal(s.live.length,0);
 });

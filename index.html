@@ -30,8 +30,8 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
 <button id="settings" aria-label="센서 연결 설정"><svg><use href="#gear"/></svg></button>
 </nav></header>
 <section id="demoPanel" class="panel" aria-label="시뮬레이션 조작" hidden>
-  <label for="simAngle">창문 각도 <output id="simAngleValue">45°</output>
-    <input id="simAngle" type="range" min="0" max="90" step="1" value="45">
+  <label for="simAngle">창문 각도 <output id="simAngleValue">0°</output>
+    <input id="simAngle" type="range" min="0" max="90" step="1" value="0">
   </label>
   <label for="simTemp">온도 <output id="simTempValue">24°C</output>
     <input id="simTemp" type="range" min="5" max="40" step="0.5" value="24">
@@ -39,14 +39,14 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
   <label for="simHumidity">습도 <output id="simHumidityValue">48%</output>
     <input id="simHumidity" type="range" min="10" max="95" step="1" value="48">
   </label>
-  <label for="simAQI">공기질
+  <label for="simAQI"><span id="simLabel">시작 공기질</span>
     <select id="simAQI">
       <option value="1">1 · 매우 좋음</option><option value="2">2 · 좋음</option>
       <option value="3">3 · 보통</option><option value="4" selected>4 · 나쁨</option><option value="5">5 · 매우 나쁨</option>
     </select>
   </label>
-  <div class="simTools"><button id="simPause" aria-pressed="false">수신 중단</button><button id="simReset">초기화</button>
-  <small id="simHint" role="status">가상 장치 켜기 → 공기질 변경 → 끄기</small></div>
+  <div class="simTools"><button id="simAuto" aria-pressed="true">자동 변화</button><button id="simPause" aria-pressed="false">수신 중단</button><button id="simReset">초기화</button>
+  <small id="simHint" role="status">가속 예시 · 창문을 열거나 장치를 켜보세요</small></div>
 </section>
 <main>
 <div class="leftPane">
@@ -673,18 +673,39 @@ if(typeof location!=='undefined' && location.origin==='http://127.0.0.1:5365' &&
   };
 }
 // 시뮬레이션은 로컬 입력만 사용한다. 실측은 별도의 수신기와 기록 배열에서 계속 처리한다.
-const demoDefaults={simAngle:45,simTemp:24,simHumidity:48,simAQI:4};
+const demoDefaults={simAngle:0,simTemp:24,simHumidity:48,simAQI:4};
 const demoLevels=[[0,0],[430,35],[620,100],[1050,360],[1520,900],[2250,2600]];
-function sendDemo(){
+// 시연용 가속 예시. 실측의 AQI, 추정 CO₂, TVOC는 이 계산을 거치지 않는다.
+let demoAuto=true, demoLevel=demoDefaults.simAQI, demoNoise=0;
+function demoReading(baseline,angle,tick){
+  if(tick && demoAuto){
+    const flow=(창문열림 ? 0.05+angle/900 : 0)+(advisor.power==='on' ? 0.14 : 0);
+    // 가상의 실내 오염원이 유지된다고 가정한다. 환기 종료 후에는 시작 등급으로 천천히 돌아간다.
+    const target=flow ? 1 : baseline;
+    const step=(flow || 0.045)*(0.85+Math.random()*0.3);
+    demoLevel+=Math.sign(target-demoLevel)*Math.min(step,Math.abs(target-demoLevel));
+    demoLevel=Math.max(1,Math.min(5,demoLevel));
+    demoNoise=Math.round(Math.random()*16)-8;
+  }
+  const low=Math.floor(demoLevel), high=Math.ceil(demoLevel);
+  const interpolate=i=>demoLevels[low][i]+(demoLevels[high][i]-demoLevels[low][i])*(demoLevel-low);
+  return {aqi:Math.round(demoLevel),eco2:Math.round(interpolate(0)+demoNoise),
+    tvoc:Math.round(interpolate(1)+demoNoise/2)};
+}
+function setDemoBaseline(){
+  demoLevel=Number($('simAQI').value);
+  demoNoise=0;
+}
+function sendDemo(tick=false){
   if (!시뮬 || demoPaused) return;
   const angle=Number($('simAngle').value),temperature=Number($('simTemp').value);
-  const humidity=Number($('simHumidity').value),aqi=Number($('simAQI').value);
-  const [eco2,tvoc]=demoLevels[aqi];
+  const humidity=Number($('simHumidity').value);
   $('simAngleValue').textContent=angle+'°';
   $('simTempValue').textContent=temperature+'°C';
   $('simHumidityValue').textContent=humidity+'%';
   demoLog.angle(angle);
   각도반영(angle);
+  const {aqi,eco2,tvoc}=demoReading(Number($('simAQI').value),angle,tick);
   demoAir.accept({source:'esp32',kind:'environment',t:Date.now(),temperature,humidity,aqi,eco2,tvoc,
     ens_status:'normal',aht_status:'ok',air_valid:true,climate_age_ms:0},true);
   refreshPreview();
@@ -694,7 +715,12 @@ function setDemoPaused(paused){
   for(const key of Object.keys(demoDefaults))$(key).disabled=paused;
   $('simPause').setAttribute('aria-pressed',String(paused));
   $('simPause').textContent=paused?'수신 재개':'수신 중단';
-  $('simHint').textContent=paused?'마지막 수신 5초 후 판단 보류':'가상 장치 켜기 → 공기질 변경 → 끄기';
+  $('simAuto').disabled=paused;
+  $('simAuto').setAttribute('aria-pressed',String(demoAuto));
+  $('simAuto').textContent=demoAuto?'자동 변화 켬':'자동 변화 끔';
+  $('simLabel').textContent=demoAuto?'시작 공기질':'고정 공기질';
+  $('simHint').textContent=paused?'마지막 수신 5초 후 판단 보류':demoAuto?
+    '가속 예시 · 창문을 열거나 장치를 켜보세요':'수동 예시 · 선택한 공기질로 유지해요';
 }
 function clearInputs(){
   마지막수신=null;창문대기();demoAir.reset();
@@ -705,11 +731,24 @@ function startDemo(){
   clearInputs();
   for(const [key,value] of Object.entries(demoDefaults))$(key).value=String(value);
   outdoor.reset();
+  demoAuto=true;
+  setDemoBaseline();
   setDemoPaused(false);
   resetFan();
   sendDemo();
 }
-for(const key of Object.keys(demoDefaults))$(key).oninput=sendDemo;
+for(const key of Object.keys(demoDefaults))$(key).oninput=()=>{
+  if(!시뮬 || demoPaused)return;
+  if(key==='simAQI')setDemoBaseline();
+  sendDemo();
+};
+$('simAuto').onclick=()=>{
+  if(!시뮬 || demoPaused)return;
+  demoAuto=!demoAuto;
+  setDemoBaseline();
+  setDemoPaused(false);
+  sendDemo();
+};
 $('simPause').onclick=()=>{
   if(!시뮬)return;
   setDemoPaused(!demoPaused);
@@ -732,7 +771,7 @@ $('simBtn').onclick=()=>{
     backgroundSamples=0;
     savedAngle=목표각;
     log.fan(null);
-    시뮬=setInterval(sendDemo,1000);
+    시뮬=setInterval(()=>sendDemo(true),1000);
     startDemo();
   }
   $('demoPanel').hidden=!시뮬;

@@ -57,6 +57,7 @@ test('fixed sources reject control, old board angles and other publishers',()=>{
 });
 test('simulation ignores live window angles and clears demo angles on exit',()=>{
   const p=setup();p.$('simBtn').onclick();
+  p.$('simAngle').value='45';p.$('simAngle').oninput();
   p.receive({source:'phone',windowAngle:70});
   assert.equal(p.context.목표각,45);
   p.handlers.close();p.advance(5000);p.timers.get(2)();p.tick(1000);
