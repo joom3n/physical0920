@@ -1,6 +1,6 @@
 # 룸에어 · 내 방 디지털 트윈
 
-[**프로젝트 소개**](https://joom3n.github.io/physical0920/project.html) · [**▶ 시연 영상 1분 58초**](https://joom3n.github.io/physical0920/demo.html) · [**장비 없이 체험하기**](https://joom3n.github.io/physical0920/#demo)
+[**프로젝트 소개**](https://joom3n.github.io/physical0920/project.html) · [**실시간 트윈**](https://joom3n.github.io/physical0920/) · [**▶ 시연 영상 1분 58초**](https://joom3n.github.io/physical0920/demo.html) · [**시뮬레이션**](https://joom3n.github.io/physical0920/#demo) · [**ESP32 소스**](submission/main.py)
 
 ## 1. 무엇을 만들었나
 
@@ -27,8 +27,7 @@
 3. [디지털 트윈](https://joom3n.github.io/physical0920/)의 **센서 연결**에서 같은 프로젝트 ID와 MQTT 구독 계정으로 연결한다.
 4. 실제 제어가 필요하면 **환기 장치 → 연결 설정**에 본인의 [SmartThings 토큰](https://account.smartthings.com/tokens)을 입력한다. 페이지를 닫아도 장치는 계속 작동할 수 있다.
 
-<details>
-<summary>실물 부착 사진과 연결 조건</summary>
+### 실물 부착 사진과 연결 조건
 
 | 창문 각도 측정 | 공기질과 온습도 측정 |
 | :---: | :---: |
@@ -36,8 +35,6 @@
 | 창짝에 공기계를 고정하고 닫힌 위치를 0°로 보정한다. | ESP32와 ENS160+AHT21을 연결하고 USB로 전원을 공급한다. |
 
 SmartThings는 기기 목록·조회·제어 권한이 필요하다. 이름이 ‘환기’이고 전원과 풍량을 지원하는 장치가 한 대일 때만 연결된다. 켤 때는 풍량 3을 요청한다. 상태가 미확인이면 앱에서 확인한다.
-
-</details>
 
 ## 4. 구조
 
@@ -50,8 +47,7 @@ SmartThings는 기기 목록·조회·제어 권한이 필요하다. 이름이 �
 | 실외 먼지 | [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api)의 PM2.5가 35 또는 PM10이 80 μg/m³를 넘으면 필터가 있는 환기 장치를 제안한다. |
 | 수신 중단 | 각 입력이 5초간 없으면 해당 상태를 무효화한다. 예열 중이거나 환경값이 만료되면 환기 판단을 보류한다. |
 
-<details>
-<summary>파일 목록과 역할 · 자산 출처 · 재배포 방법</summary>
+### 파일 목록과 역할
 
 | 파일 | 역할 |
 | --- | --- |
@@ -78,6 +74,9 @@ SmartThings는 기기 목록·조회·제어 권한이 필요하다. 이름이 �
 - 웹 페이지에서 three.js 0.180.0, Spark 2.1.0, MQTT.js 5.15.2를 불러온다.
 - ESP32는 MicroPython 1.29.0과 `umqtt.simple` 1.8.0을 사용한다. 선택 사항인 PC 설정 도구는 [requirements.txt](submission/pc_support/requirements.txt)에 Bleak 3.0.2를 지정했다.
 
+<details>
+<summary>재배포 방법 펼치기</summary>
+
 저장소 전체를 폴더 구조와 파일명 대소문자를 유지해 정적 웹 서버에 배포한다. 소개는 `project.html`, 트윈은 `index.html`, 체험은 `index.html#demo`로 연다. CDN 연결이 필요하다. `secrets.py`, `config.json`과 인증 정보는 공개하지 않는다.
 
 </details>
@@ -90,8 +89,8 @@ SmartThings는 기기 목록·조회·제어 권한이 필요하다. 이름이 �
 ### 짝 피드백 반영 결과
 
 - **1차 반영** — 입력별 수신 시각을 따로 검사하고, 공기계의 방향 신호가 멈추면 이전 각도 전송을 중단했다. 2차 검토에서 짝이 두 동작을 확인했다.
-- **유효시간 조정** — 제안한 30초는 5초마다 발행하는 센서의 예시였다. ENS160과 AHT21은 각각 약 1초와 2초마다 갱신되므로 5초를 적용했다.
-- **2차 검토** — ENS160 발열 영향을 확인하기 위해 온습도를 비교했으나 눈에 띄는 차이가 없어 고정 오프셋을 적용하지 않았다. AHT21 측정값을 그대로 [ENS160 보정 입력](https://www.sciosense.com/wp-content/uploads/2023/12/ENS160-Datasheet.pdf)에 사용한다.
+- **1차 부분 반영** — 센서별 유효시간을 두되, 예시로 제시된 30초는 적용하지 않았다. ENS160과 AHT21의 갱신 주기가 각각 약 1초와 2초여서 유효시간을 5초로 정했다.
+- **2차 미반영 및 이유** — ENS160 발열 영향을 확인하기 위해 온습도를 비교했으나 눈에 띄는 차이가 없어 고정 오프셋을 적용하지 않았다. AHT21 측정값을 그대로 [ENS160 보정 입력](https://www.sciosense.com/wp-content/uploads/2023/12/ENS160-Datasheet.pdf)에 사용한다.
 
 ## 6. 생성형 AI 사용 내역
 
