@@ -89,7 +89,8 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
 <div class="metrics">
 <div><small><svg viewBox="0 0 24 24"><path d="M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0Z"/><path d="M12 10v8"/></svg>온도</small><b id="temperature">—</b> °C</div>
 <div><small><svg viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM9 14q0 3 3 3"/></svg>습도</small><b id="humidity">—</b> %</div>
-<div><small><svg viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/></svg>추정 CO₂</small><b id="eco2">—</b> ppm</div>
+<div><small><svg viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/></svg>추정 CO₂</small><b id="eco2">—</b> ppm
+<button id="eco2Help" type="button" aria-label="추정 CO₂ 측정 원리 더보기" aria-haspopup="dialog" aria-controls="eco2Info" title="추정 CO₂ 측정 원리 더보기"><span aria-hidden="true">?</span></button></div>
 <div><small><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="4" r="1.6"/><circle cx="5" cy="8" r="1.5"/><circle cx="19" cy="8" r="1.5"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="16" r="1.5"/><circle cx="19" cy="16" r="1.5"/><circle cx="12" cy="20" r="1.6"/></svg>TVOC</small><b id="tvoc">—</b> ppb</div>
 </div>
 <button id="openSensors"><small id="airTime">ESP32</small> <span>›</span></button>
@@ -106,6 +107,19 @@ try { if (localStorage.getItem('room-theme') === 'dark') document.documentElemen
 <button id="config"><svg><use href="#gear"/></svg>설정</button>
 </div></aside>
 </main>
+<dialog id="eco2Info" aria-labelledby="eco2Title">
+<div class="row"><h2 id="eco2Title">왜 ‘추정’ CO₂일까요?</h2><form method="dialog"><button aria-label="설명 닫기">×</button></form></div>
+<p id="eco2Demo" hidden>지금은 시뮬레이션 중이에요. 화면의 수치는 예시예요.</p>
+<p class="meaning">ENS160은 이산화탄소를 직접 측정하지 않아요. 여러 가스에 대한 반응으로 <strong>이산화탄소 환산값(eCO₂)</strong>을 계산해요. 화면에는 이 값을 ppm 단위로 표시해요.</p>
+<h3>무엇을 감지하나요?</h3>
+<p>사람이 숨을 쉬면 CO₂와 함께 휘발성 유기화합물(VOC)도 나와요. ENS160의 금속산화물 센서는 이런 가스에 반응해 전기 저항이 달라져요.</p>
+<h3>어떻게 숫자로 바뀌나요?</h3>
+<p>사람이 주된 배출원인 실내에서는 VOC와 CO₂가 함께 늘어나는 경향이 있어요. ENS160은 AHT21의 온습도 값으로 가스 신호를 보정하고 이 관계를 이용해 eCO₂를 추정해요. ESP32는 센서가 계산한 값을 MQTT로 보내요.</p>
+<h3>환기할 때는 이렇게 보세요</h3>
+<p>향수나 세정제를 써도 값이 오를 수 있어요. 실제 CO₂ 농도로 단정하기보다 환기 전후의 변화 추세를 살펴보세요.</p>
+<p class="rule">환기 추천은 공기질 지수(AQI)를 기준으로 해요. 보통(3)이 5분간 이어지면 가볍게 권하고, 나쁨(4) 이상이면 바로 권해요.</p>
+<a href="https://www.sciosense.com/wp-content/uploads/2023/12/ENS160-Technical-Article.pdf#page=3" target="_blank" rel="noopener noreferrer">ENS160 제조사 기술 자료 보기 (PDF) ↗</a>
+</dialog>
 <dialog id="comparison" aria-labelledby="compareTitle">
 <div class="row"><h2 id="compareTitle">환기 전후 비교</h2><button id="closeCompare" aria-label="닫기">×</button></div>
 <p id="runTime"></p>
@@ -380,6 +394,11 @@ $('theme').addEventListener('click',drawHistory);
 
 setInterval(refreshPreview,1000);
 $('phoneTime').textContent=hhmm(Date.now());
+$('eco2Help').onclick = () => {
+  $('eco2Demo').hidden = !시뮬;
+  $('eco2Info').showModal();
+  $('eco2Info').scrollTop = 0;
+};
 $('linkStatus').onclick=$('config').onclick=()=>$('connectDialog').showModal();
 $('preview').onclick=()=>{
   const hidden=document.body.classList.toggle('noPhone');

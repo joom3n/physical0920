@@ -808,3 +808,20 @@ html[data-theme=light] .room #backgroundCount{color:#087261}
  .room #demoPanel:not([hidden]) ~ main #device{--pad:12px}
  .room #demoPanel:not([hidden]) ~ main .phoneTabs{padding-top:4px}
 }
+
+/* Keep the explanation available even before the first measurement. */
+.room #eco2Help{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;padding:0;background:transparent}
+.room #eco2Help span{position:absolute;right:6px;top:6px;width:17px;height:17px;color:#82bcff;background:#438eff24;text-align:center;display:grid;place-items:center;font:700 12px/17px system-ui;border-radius:50%}
+.room #eco2Help:is(:hover,:focus-visible){background:#3285fb0d;outline:2px solid #428eff;outline-offset:1px}
+.room #eco2Info{width:min(460px,94vw);max-height:90vh;max-height:90dvh;padding:clamp(18px,5vw,26px);line-height:1.55;word-break:keep-all;overscroll-behavior:contain}
+.room #eco2Info h2{font-size:21px;letter-spacing:-.04em}
+.room #eco2Info h3{font-size:15px;margin:16px 0 3px}
+.room #eco2Info p{margin:0 0 10px}
+.room #eco2Info form{margin:0}
+.room #eco2Info form button{background:#8fa0b625;color:inherit;border-radius:50%;width:36px;height:36px;font-size:22px;padding:0}
+.room #eco2Info .meaning{color:inherit;font-size:15px;margin-top:13px}
+.room #eco2Info .rule{background:#3685ff14;border-radius:13px;padding:12px 14px;color:inherit}
+.room #eco2Info a,.room #eco2Info strong,.room #eco2Demo{color:#89c0ff}
+.room #eco2Info a{font-size:13px;text-underline-offset:3px}
+.room #eco2Info #eco2Demo{margin-top:9px;font-size:13px;font-weight:600}
+html:not([data-theme=dark]) .room :is(#eco2Help span,#eco2Info a,#eco2Info strong,#eco2Demo){color:#165fbf}
