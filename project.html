@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>실감피지컬컴퓨팅 프로젝트 페이지_ 김주영</title>
+<meta name="description" content="실제 창문과 실내 공기질을 연동한 김주영의 디지털 트윈 룸에어. 시연 영상을 보거나 장비 없이 환기를 체험하세요.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#142742;background:white;font:16px/1.7 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.035em;word-break:keep-all}
+a{text-decoration:none;color:inherit}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #1160ed;outline-offset:4px}
+.wrap{width:min(1120px,90%);margin:auto}
+header,.row,nav,.actions,footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px}
+header{min-height:76px}
+h1{font-size:18px;display:flex;align-items:center;gap:11px;letter-spacing:-.055em;margin:0}
+h1 svg{width:36px;flex:none}
+nav{font-size:15px;color:#435672;font-weight:700}
+nav a:hover,footer a:hover,summary:hover{color:#1264ed}
+.hero{background:radial-gradient(ellipse at 82% 25%,#b3dfff,transparent 55%),linear-gradient(110deg,#eff7ff,#d2efff);overflow:hidden}
+.hero .row{min-height:500px;position:relative}
+.copy{flex:1;z-index:1;padding:56px 0}
+.eyebrow,time{font:bold 13px/1.5 Arial,sans-serif;letter-spacing:.12em;color:#1864db}
+h2,h3,p{margin:0}
+h2{font-size:clamp(60px,6vw,84px);line-height:1.2;letter-spacing:-.085em;margin:12px 0 17px}
+.copy strong{font-size:clamp(21px,2vw,29px);letter-spacing:-.065em}
+p{color:#4b607b;margin-top:10px}
+.copy p{max-width:450px;font-size:17px}
+.art{width:53%;margin-right:-2%;display:block}
+.actions{margin-top:30px;justify-content:flex-start;gap:10px}
+.actions a{background:white;color:#1d56ac;padding:13px 21px;border-radius:14px;font-weight:700;box-shadow:0 3px 12px #0b53900b}
+.actions a:first-child{background:#1665ed;color:white;box-shadow:0 7px 20px #0b64df26}
+.actions a:hover{transform:translateY(-2px)}
+section.block{padding:76px 0}
+h3{font-size:clamp(29px,3vw,40px);letter-spacing:-.065em;line-height:1.35;margin:8px 0 14px}
+.movie{display:grid;grid-template-columns:1.85fr 1fr;gap:5%;align-items:center}
+video{width:100%;aspect-ratio:16/9;background:#101927;display:block;border-radius:21px;box-shadow:0 14px 40px #163c6817}
+button{font:inherit;font-weight:600;letter-spacing:inherit;cursor:pointer;color:inherit;background:none;border:0;border-top:1px solid #e1eaf3;text-align:left;display:flex;align-items:center;gap:17px;padding:13px 0;width:100%}
+time{letter-spacing:.02em;color:#677d96}
+button:hover,button[aria-current],button[aria-current] time{color:#1764e9}
+button:after{content:'▶';margin-left:auto;font-size:11px;opacity:.55}
+.soft{background:#f3f8fe}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:32px}
+.photos img{width:100%;aspect-ratio:1.55;object-fit:cover;border-radius:20px;display:block;margin-bottom:20px}
+.photos article:first-child img{object-position:50% 57%}
+h4{font-size:22px;letter-spacing:-.055em;margin:0}
+.details{display:grid;grid-template-columns:1fr 1.65fr;gap:48px}
+summary{cursor:pointer;font-weight:700;font-size:19px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';float:right;color:#2165cf}
+details[open] summary:after{content:'−'}
+details{border-bottom:1px solid #e0e8f4;padding:17px 0}
+details a,.details>div>a{color:#1763d9;font-weight:700}
+footer{border-top:1px solid #e0e8f4;font-size:14px;color:#566d89;padding:24px 0}
+@media(max-width:920px){
+nav a:not(:last-child){display:none}.art{width:48%}.actions a{padding:12px 15px}.movie{grid-template-columns:1.4fr 1fr}button{padding:9px 0;font-size:14px}.details{grid-template-columns:1fr 2fr}
+}
+@media(max-width:740px){
+header{min-height:62px;gap:4px}h1{font-size:clamp(13px,3.6vw,17px);gap:7px}h1 svg{width:27px}nav{font-size:12px;white-space:nowrap}
+.hero .row{flex-direction:column;gap:0;align-items:flex-start}.copy{padding:38px 0 0}.copy p{font-size:15px}.art{width:min(100%,410px);margin:-4px auto 0}.actions{margin-top:22px}.actions a{font-size:14px;padding:12px 14px}
+section.block{padding:44px 0}.movie,.photos,.details{grid-template-columns:1fr;gap:24px}.photos img{margin-bottom:12px}.photos{margin-top:20px}h3{font-size:29px}h4{font-size:20px}p{font-size:15px}footer .wrap{font-size:12px;gap:8px}button{padding:12px 0}summary{font-size:17px}}
+@media(max-width:470px){nav{display:none}.art{margin-top:12px}}@media(max-width:380px){.actions a{padding:11px 9px}}
+</style></head>
+<body id="top">
+<header class="wrap">
+<h1><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#1969ee"/><path d="M7 14h11a4 4 0 1 0-4-4M6 19h20a3 3 0 1 0-3-3M10 24h8a3 3 0 1 1-3 3" stroke="white" stroke-width="2.3" stroke-linecap="round" fill="none"/></svg>실감피지컬컴퓨팅 프로젝트 페이지_ 김주영</h1>
+<nav><a href="#video">시연 영상</a><a href="#devices">센서 설치</a><a href="#tech">작동 원리</a><a href="https://github.com/joom3n/physical0920">GitHub ↗</a></nav></header>
+<main>
+<section class="hero"><div class="wrap row">
+<div class="copy"><div class="eyebrow">2026–2　 /　 DIGITAL TWIN</div>
+<h2>룸에어</h2>
+<strong>지금 창문을 열어도 괜찮을까?</strong>
+<p>내 방의 공기질과 바깥 미세먼지를 함께 살펴보세요. 창문을 열지, 환기 장치를 켤지 결정하고 3D로 재현한 방에서 변화를 확인할 수 있어요.</p>
+<div class="actions"><a href="./index.html#demo">장비 없이 체험하기　↗</a><a href="#video">▶　시연 영상</a></div>
+</div><img class="art" src="assets/open-window.svg" alt="열린 창문 사이로 바람이 들어오는 모습"></div></section>
+<section class="wrap block movie" id="video">
+<video controls playsinline preload="metadata" poster="assets/roomair.jpg" src="assets/roomair-demo.mp4" aria-label="룸에어 실제 장치 시연 영상"></video>
+<div><div class="eyebrow">DEMO　 /　 01:58</div><h3>실제 방에서의 시연</h3>
+<button data-at="0"><time>00:00</time>창문과 3D 모델의 각도 비교</button>
+<button data-at="28"><time>00:28</time>센서 배선과 실내 환경 기록</button>
+<button data-at="64"><time>01:04</time>환기 장치 켜기와 풍량 확인</button>
+<button data-at="98"><time>01:38</time>전후 비교 화면과 끄기 요청</button>
+</div></section>
+<section class="soft block" id="devices"><div class="wrap"><div class="eyebrow">HARDWARE</div><h3>내 방을 트윈에 연결한 두 기기</h3>
+<div class="photos">
+<article><img src="assets/window-phone.jpg" loading="lazy" alt="창문 손잡이 아래 부착한 스마트폰에 표시된 0도"><h4>창문에 붙인 공기계</h4><p>창을 닫고 2초 동안 기준 방향을 잡아요. 창문을 열면 휴대폰이 회전한 각도만큼 3D 창짝이 움직여요.</p></article>
+<article><img src="assets/esp32-air.jpg" loading="lazy" alt="점퍼선으로 연결한 센서 모듈과 ESP32"><h4>ESP32와 ENS160 + AHT21</h4><p>충전기에 연결하면 보드가 Wi-Fi에 접속해 공기질과 온습도를 보내요. 공기계와 보드가 보낸 값은 MQTT로 트윈에 도착해요.</p></article>
+</div></div></section>
+<section class="wrap block details" id="tech"><div><div class="eyebrow">HOW IT WORKS</div><h3>환기를 판단하는 기준</h3>
+<a href="./index.html">실시간 트윈 열기 ↗</a></div>
+<div>
+<details open><summary>언제 환기를 권하나요?</summary><p>실내 공기질 지수(AQI)가 보통인 3으로 5분간 이어지면 가볍게 제안하고, 4 이상이면 바로 권해요. 바깥 미세먼지가 높으면 필터가 있는 환기 장치를 고려하도록 안내해요. 전원은 사용자가 직접 조작해요.</p></details>
+<details><summary>환기 전후에는 무엇을 비교하나요?</summary><p>SmartThings로 장치가 켜지고 꺼진 것을 확인한 시점의 AQI, 추정 CO₂, TVOC를 비교해요. 이미 켜져 있어서 시작값을 모르면 영상처럼 변화량이 비어 있어요. 장비 없이 체험할 때는 가상 장치를 켜고 15초 후 끄면 예시를 볼 수 있어요.</p></details>
+<details><summary>측정값은 어디까지 믿을 수 있나요?</summary><p>ENS160의 eCO₂는 가스 반응으로 추정한 값이에요. 향수나 세정제에도 영향을 받을 수 있어요. 5초간 새 데이터가 없으면 해당 입력을 무효화하고, 실내 환경값이 만료되면 환기 판단을 보류해요.</p></details>
+<details><summary>제작 과정과 소스 코드</summary><p>김주영이 직접 방을 스캔하고 장치를 설치했어요. Scaniverse와 SuperSplat으로 방을 정리하고, Claude와 Blender MCP로 창문 모델을 만들었어요. OpenAI Codex로 센서 통신, 환기 제어, 시뮬레이션과 이 페이지의 일러스트를 구현했어요.</p><p><a href="https://github.com/joom3n/physical0920#readme">README 및 AI 사용 내역 ↗</a>　<a href="https://github.com/joom3n/physical0920/blob/main/submission/main.py">ESP32 소스 ↗</a></p></details>
+</div></section></main>
+<footer><div class="wrap"><span>2026–2 실감피지컬컴퓨팅　·　김주영</span><a href="#top">맨 위로 ↑</a></div></footer>
+<script>
+const movie=document.querySelector('video'),chapters=[...document.querySelectorAll('[data-at]')];
+for(const button of chapters)button.onclick=()=>{
+ movie.currentTime=Number(button.dataset.at);
+ movie.play().catch(()=>movie.focus());
+ if(movie.getBoundingClientRect().top<0)movie.scrollIntoView({block:'center'});
+};
+function highlight(){
+ const selected=chapters.filter(b=>Number(b.dataset.at)<=movie.currentTime).pop();
+ for(const button of chapters){
+ if(button===selected)button.setAttribute('aria-current','true');
+ else button.removeAttribute('aria-current');
+ }
+}
+movie.addEventListener('timeupdate',highlight);
+highlight();
+</script></body></html>
