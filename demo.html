@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>룸에어 · 시연 영상</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#162b47;background:linear-gradient(#e1f0ff,#f5f9ff);min-height:100vh;font:16px/1.56 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}
+main{width:min(94%,1060px);margin:auto;padding:28px 0 46px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,32px);letter-spacing:-.04em;margin:0}a{color:#1358ba;font-weight:650;text-decoration:none}
+video{display:block;width:100%;aspect-ratio:16/9;margin:20px 0;background:#10233c;border-radius:18px;box-shadow:0 12px 35px #23456920}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{cursor:pointer;text-align:left;font:inherit;font-weight:650;background:white;color:inherit;border:1px solid #c7dbf0;border-radius:14px;padding:13px 18px}
+button span{display:block;font-size:14px;color:#1358ba;font-variant-numeric:tabular-nums}
+button:hover,button[aria-current]{color:#fff;background:#175ebd;border-color:#175ebd}
+button:hover span,button[aria-current] span{color:#e5f2ff}
+footer{margin-top:22px;color:#465e79;font-size:14px}
+@media(max-width:680px){nav{grid-template-columns:repeat(2,1fr)}button{font-size:14px;padding:10px}video{border-radius:10px}header a{font-size:14px}}
+</style>
+</head>
+<body><main>
+<header><h1>룸에어 · 시연 영상</h1><a href="./index.html#demo">시뮬레이션 체험하기 ↗</a></header>
+<video id="film" controls playsinline preload="metadata" aria-label="창문 각도와 공기질을 확인하고 환기 장치를 작동하는 시연" poster="assets/roomair.jpg" src="assets/roomair-demo.mp4"></video>
+<nav aria-label="장면 선택">
+<button data-time="0"><span>00:00</span>창문 부착과 3D 반영</button>
+<button data-time="28"><span>00:28</span>센서와 실내 환경</button>
+<button data-time="64"><span>01:04</span>환기 장치 켜기</button>
+<button data-time="98"><span>01:38</span>전후 비교와 끄기 요청</button>
+</nav>
+<footer><span>김주영 · 실감피지컬컴퓨팅 · 1분 58초</span><a href="assets/roomair-demo.mp4" download>MP4 내려받기</a></footer>
+</main><script>
+const film=document.querySelector('video'),buttons=[...document.querySelectorAll('nav button')];
+for(const b of buttons)b.onclick=()=>{film.currentTime=Number(b.dataset.time);film.play().catch(()=>film.focus())};
+function mark(){
+ const active=buttons.filter(b=>Number(b.dataset.time)<=film.currentTime).pop();
+ for(const b of buttons)if(b===active)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');
+}
+film.addEventListener('timeupdate',mark);mark();
+</script></body></html>
