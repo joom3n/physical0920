@@ -2,85 +2,56 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>폰 센서 전송 — 창문 디지털 트윈</title>
-<meta name="theme-color" content="#090d12">
-<!-- 첫 화면 깜빡임 방지용 최소 스타일. 나머지 디자인은 twin-ui.css (로컬 파일, 외부 요청 없음) -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eaf4ff">
+<title>창문 센서 · 룸에어</title>
 <style>
-  body { margin:0; background:#090d12; color:#e9eff7;
-    font-family: system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+*{box-sizing:border-box}body{margin:0;color:#182942;background:linear-gradient(#e2f1ff,#f2f7ff 75%);min-height:100vh;font:16px/1.5 system-ui,-apple-system,sans-serif;letter-spacing:-.035em;word-break:keep-all}
+main{max-width:470px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 17px calc(24px + env(safe-area-inset-bottom))}
+header,.row,.actions,summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:0 4px 16px;font-weight:750;color:#2364ca}header svg{vertical-align:middle;margin-right:6px}
+h1{font-size:21px;margin:0;color:#192f4b}section,details{padding:18px 20px;background:white;border-radius:24px;box-shadow:0 5px 18px #34669f09;margin-bottom:13px}
+.hero{text-align:center;padding:21px 15px 18px}#sState{display:inline-block;padding:5px 14px;border-radius:22px;font-weight:650;font-size:14px;background:#edf4ff;color:#2466d0}
+#sState.err,.err{color:#ae4417;background:#fff3e5}#sState.ok,.ok{color:#00785c;background:#e2faf2}
+#angleV{display:block;font-size:64px;line-height:1.12;letter-spacing:-.06em;font-weight:750;font-variant-numeric:tabular-nums}
+#position{color:#346199;font-weight:650;margin:4px 0 16px}.row{font-size:14px;color:#586f87;min-height:35px}.row span:last-child{font-weight:650;color:#1a3552;text-align:right;background:none}
+.row span.err:last-child{color:#b94b17}.row span.ok:last-child{color:#008565}
+button,input{font:inherit;border:0;border-radius:14px;width:100%;min-height:50px;padding:11px}button{background:#2371ed;color:white;font-weight:700;cursor:pointer}#stopBtn{background:#edf3fa;color:#334f72}button:disabled{opacity:.6}
+summary{font-weight:700;cursor:pointer}summary::-webkit-details-marker{display:none}summary:after{content:'＋';color:#3778e0}details[open] summary:after{content:'−'}
+input{background:#f1f5fb;color:#1b3658;min-width:0}label{display:block;margin:12px 0 5px;font-size:14px;color:#495e79}
+details details{padding:12px 0 0;margin-bottom:12px;box-shadow:none;font-size:14px}
+p{font-size:14px;color:#50667e;margin:10px 0 0}.guide{padding:0 6px}svg.window{display:block;margin:12px auto 6px;width:106px;height:88px}
 </style>
-<link rel="stylesheet" href="./twin-ui.css">
 </head>
-<body class="page-sheet">
-<header class="app-header">
-  <div class="brand">
-    <span class="brand-mark" aria-hidden="true"></span>
-    <div class="brand-text">
-      <h1>폰 센서 전송</h1>
-      <p>폰 방향 → 창문 각도 → MQTT 발행</p>
-    </div>
-  </div>
-  <nav class="nav-links" aria-label="다른 페이지 (새 탭)">
-    <a class="chip-link" href="./index.html" target="_blank" rel="noopener">트윈 보기</a>
-  </nav>
-</header>
-
-<main class="app-main">
-<p class="intro">폰을 세운 채 수직축으로 돌리면 닫힌 방향 대비 창문 각도를 <code>khu/pcomp/{ID}/sensor</code> 로 보냅니다.
-센서는 <b>https 주소(GitHub Pages)</b> 에서만 동작합니다. 노트북에서는 아래 ② 슬라이더 발행을 쓰세요.</p>
-<p class="callout info">메인 트윈에서 <b>① 센서 따라가기 → 집 공기계</b>를 선택하세요. 현장 제어판으로 전환할 때 집 폰의 전송을 중단할 필요는 없습니다.</p>
-
-<section class="card" aria-labelledby="p-conn">
-  <h2 class="group-title" id="p-conn"><span class="step">1</span>MQTT 연결</h2>
-  <label for="idInput">내 ID (학번 뒤 4자리 등 · 트윈과 같아야 함)</label>
-  <input id="idInput" type="text" inputmode="numeric" placeholder="예: 1234" autocomplete="off">
-  <label for="mqttUser">MQTT 사용자 이름</label>
-  <input id="mqttUser" type="text" autocomplete="off">
-  <label for="mqttPassword">MQTT 비밀번호 (저장하지 않음)</label>
-  <input id="mqttPassword" type="password" autocomplete="off">
-  <p class="help">트윈과 같은 계정을 입력하세요. 센서 토픽 발행 권한이 필요합니다. 비밀번호는 저장하거나 URL에 넣지 않습니다.</p>
-  <details class="more">
-    <summary>브로커 서버 주소<span class="summary-note">EMQX WSS</span></summary>
-    <div class="more-body">
-      <label for="brokerInput">브로커 WSS 주소 (트윈과 같게)</label>
-      <input id="brokerInput" type="text" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt">
-    </div>
-  </details>
-  <button id="connectBtn">연결 / 설정 바꿔 재연결</button>
-  <div class="stats">
-    <div class="stat"><span class="k">연결 상태</span><span id="conn" class="val">대기</span></div>
-    <div class="stat"><span class="k">보낸 횟수</span><span id="sent" class="val">0</span></div>
-  </div>
+<body>
+<main>
+<header><h1>창문 센서</h1><span><svg width="21" height="24" viewBox="0 0 21 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M2 2l11 4v12L2 22zM13 6h6v12h-6"/></svg>룸에어</span></header>
+<section class="hero" aria-label="실시간 창문 각도">
+<span id="sState" role="status">센서 대기</span>
+<svg class="window" viewBox="0 0 110 92" fill="none" stroke="#3785ef" stroke-width="4" stroke-linejoin="round" aria-hidden="true">
+<rect x="22" y="12" width="72" height="69" rx="4" fill="#edf7ff"/>
+<path d="M58 13v68M22 46h72" stroke="#b6d8ff" stroke-width="3"/>
+<path d="M22 12L63 5v82l-41-6z" fill="#cde6ff"/><path d="M33 39l13-15M35 48l16-18" stroke="white" stroke-linecap="round"/><path d="M55 43v9" stroke-linecap="round"/>
+</svg>
+<span id="angleV">–</span><div id="position">닫힌 창문을 기준으로 측정해요</div>
+<div class="actions"><button id="sensorBtn">센서 시작</button><button id="stopBtn" hidden>전송 중지</button></div>
+<p><span id="guide">창문을 닫고 시작한 뒤 2초간 그대로 두세요.</span></p>
 </section>
-
-<section class="card card-primary" aria-labelledby="p-sensor">
-  <h2 class="group-title" id="p-sensor"><span class="step">2</span>① 폰 센서로 전송</h2>
-  <ol class="steps" role="list">
-    <li><span><b>센서 시작</b>을 누르고, 권한 요청이 뜨면 동작·방향 접근을 허용합니다.</span></li>
-    <li><span>폰을 세워 <b>닫힌 방향으로 2초</b> 가만히 둡니다. 보정이 끝나야 전송을 시작합니다.</span></li>
-    <li><span>폰을 수직축으로 돌리면 닫힌 방향과의 각도(0~180°)를 보냅니다. 다시 누르면 재보정합니다.</span></li>
-  </ol>
-  <button id="sensorBtn">센서 시작 &amp; 전송</button>
-  <div class="big-readout">
-    <span class="k">창문 각도<br>(닫힘 = 0°)</span>
-    <span id="angleV" class="val big">–</span>
-  </div>
-  <div class="stats">
-    <div class="stat"><span class="k">센서 상태</span><span id="sState" class="val">꺼짐</span></div>
-    <div class="stat"><span class="k">수직축 방향 (alpha / 나침반)</span><span id="aV" class="val">–</span></div>
-  </div>
+<section aria-label="연결 및 전송 상태">
+<div class="row"><span>MQTT 연결</span><span id="conn">대기</span></div>
+<div class="row"><span>보낸 횟수</span><span id="sent">0</span></div>
+<div class="row"><span>화면 켜짐 유지</span><span id="screen">대기</span></div>
 </section>
-
-<section class="card" aria-labelledby="p-slider">
-  <h2 class="group-title" id="p-slider"><span class="step">3</span>② 센서 없이 슬라이더로 전송<span class="tag">노트북·테스트</span></h2>
-  <label class="slider-label" for="sl"><span>창문 각도</span><span class="readout"><span id="slV" class="val">0</span>°</span></label>
-  <input id="sl" type="range" min="0" max="180" value="0" step="1">
-  <button id="autoBtn" class="gray">자동으로 왔다갔다 (10초 주기)</button>
-  <p class="help">슬라이더나 자동을 쓰면 폰 센서 전송은 멈춥니다.</p>
-</section>
+<details id="settings" open><summary>연결 설정</summary>
+<label for="idInput">프로젝트 ID</label><input id="idInput" inputmode="numeric" autocomplete="off">
+<label for="mqttUser">MQTT 사용자 이름</label><input id="mqttUser" autocomplete="off" autocapitalize="none" spellcheck="false">
+<label for="mqttPassword">MQTT 비밀번호</label><input id="mqttPassword" type="password" autocomplete="off">
+<p>창문 각도 발행 권한이 있는 계정을 입력하세요. 이 페이지는 프로젝트 ID만 저장해요.</p>
+<details><summary>서버 주소</summary>
+<label for="brokerInput">EMQX WSS</label><input id="brokerInput" type="url" value="wss://lc0cc95d.ala.asia-southeast1.emqxsl.com:8084/mqtt"></details>
+<button id="connectBtn">연결 설정 적용</button></details>
+<p class="guide">전송 중에는 이 창을 화면에 띄워 두세요. 화면을 잠그거나 다른 앱으로 이동하면 측정이 멈출 수 있어요.</p>
 </main>
-
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js"></script>
 <script>
 // 서버·인증은 입력창에서 읽습니다. 비밀번호는 저장하지 않습니다.
@@ -88,7 +59,7 @@ const 토픽 = id => `khu/pcomp/${id}/sensor`;
 const SEND_MS = 200;                              // 초당 5회 (무료 한도 10회/초 이하)
 
 const $ = id => document.getElementById(id);
-let client = null, sent = 0, beta = 90, gamma = 0, alpha = 0, timer = null, autoTimer = null;
+let client = null, sent = 0, beta = 90, gamma = 0, alpha = 0, timer = null;
 let connectionID = '';
 let lastOrientation = null;
 let windowAngle = null, sensorActive = false, headingSource = null;
@@ -97,20 +68,68 @@ const CALIBRATION_MS = 2000;
 const normalizeHeading = value => ((value % 360) + 360) % 360;
 const headingDifference = (heading, reference) => Math.abs(((heading - reference + 540) % 360) - 180);
 
+
+let screenLock = null, requesting = false, opened = null, startedAt = 0;
+const state = (text, cls='') => {
+  if ($('sState').textContent !== text) $('sState').textContent = text;
+  $('sState').className = cls;
+};
+function clearAngle() {
+  windowAngle = null; opened = null; lastOrientation = null;
+  $('angleV').textContent = '–';
+  $('position').textContent = '각도 확인 대기';
+}
 function showAngle() {
+  if (windowAngle >= 30) opened = true;
+  else if (windowAngle <= 25) opened = false;
   $('angleV').textContent = windowAngle.toFixed(1) + '°';
-  $('sl').value = windowAngle; $('slV').textContent = windowAngle.toFixed(1);
+  $('position').textContent = opened === null ? '상태 확인 대기' : opened ? '창문 열림' : '창문 닫힘';
 }
-
+async function keepScreen() {
+  if (!sensorActive || document.hidden || screenLock || requesting) return;
+  requesting = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!sensorActive || document.hidden) { await lock.release(); return; }
+    screenLock = lock;
+    $('screen').textContent = '사용 중';
+    lock.addEventListener('release', () => {
+      if (screenLock !== lock) return;
+      screenLock = null;
+      $('screen').textContent = '해제됨 · 자동 잠금 확인';
+    });
+  } catch {
+    if (sensorActive) $('screen').textContent = '자동 잠금 설정 확인';
+  } finally { requesting = false; }
+}
 function stopSensor() {
-  sensorActive = false; lastOrientation = null;
+  sensorActive = false;
   removeEventListener('deviceorientation', onOrient);
+  clearAngle();
+  const lock = screenLock;
+  screenLock = null;
+  if (lock) lock.release().catch(()=>{});
+  $('screen').textContent = '대기';
+  $('guide').textContent = '창문을 닫고 시작한 뒤 2초간 그대로 두세요.';
+  $('stopBtn').hidden = true;
+  $('sensorBtn').textContent = '센서 시작';
 }
-
-function stopAuto() {
-  clearInterval(autoTimer); autoTimer = null;
-  $('autoBtn').textContent = '자동으로 왔다갔다 (10초 주기)';
-}
+$('stopBtn').addEventListener('click', () => {
+  stopSensor();
+  state('전송 중지');
+});
+document.addEventListener('visibilitychange', () => {
+  if (!sensorActive) return;
+  if (document.hidden) {
+    clearAngle();
+    calibrationStart = null; sumSin = sumCos = 0;
+    state('화면 전환 · 전송 대기');
+  } else {
+    startedAt = Date.now();
+    keepScreen();
+    state('방향 센서 대기');
+  }
+});
 
 $('idInput').value = (() => { try { return localStorage.getItem('khu_pcomp_id') || '5365'; } catch (e) { return '5365'; } })();
 $('connectBtn').addEventListener('click', () => {
@@ -130,10 +149,15 @@ function connect() {
   try { localStorage.setItem('khu_pcomp_id', id); } catch (e) {}
   connectionID = id;
   $('conn').textContent = '연결 중…'; $('conn').className = 'val';
+  if (typeof mqtt === 'undefined') { state('네트워크 확인 후 새로고침', 'err'); return false; }
   const active = client = mqtt.connect(broker, { ...auth, clientId: 'phone-' + id + '-' + Math.random().toString(16).slice(2, 8),
     reconnectPeriod: 2000, connectTimeout: 8000, clean: true, queueQoSZero: false });
   const status = (text, cls = '') => { if (client !== active) return; $('conn').textContent = text; $('conn').className = 'val ' + cls; };
-  active.on('connect', () => status('연결됨 ✔', 'ok'));
+  active.on('connect', () => {
+    if (active !== client) return;
+    status('연결됨', 'ok');
+    $('settings').open = false;
+  });
   active.on('reconnect', () => status('재연결 중…'));
   active.on('offline', () => status('연결 끊김 / 재접속 대기', 'err'));
   active.on('error', e => status('오류: ' + e.message, 'err'));
@@ -142,9 +166,19 @@ function connect() {
 }
 
 function publish() {
-  if (!client || !client.connected || windowAngle === null) return;
+  if (!sensorActive || document.hidden) return;
+  const age = Date.now() - (lastOrientation ?? startedAt);
+  if (age >= 5000) {
+    if (windowAngle !== null) clearAngle();
+    if (closedHeading === null) { calibrationStart = null; sumSin = sumCos = 0; }
+    state('방향 신호 없음 · 전송 중단', 'err');
+    return;
+  }
+  if (windowAngle === null) return;
+  if (!client?.connected) { state('측정 중 · 서버 연결 대기'); return; }
   // 방향 이벤트가 멎으면 이전 각도를 새 측정값처럼 반복 전송하지 않는다.
-  if (sensorActive && (lastOrientation === null || Date.now() - lastOrientation > SEND_MS)) return;
+  if (age > SEND_MS) { state('새 각도 대기'); return; }
+  state('실시간 전송 중', 'ok');
   const id = connectionID;
   const d = { source: 'phone', ax: 0, ay: 0, az: 9.8, alpha: +alpha.toFixed(1), beta: +beta.toFixed(1), gamma: +gamma.toFixed(1), windowAngle, t: Date.now() };
   client.publish(토픽(id), JSON.stringify(d), { qos: 0 });
@@ -153,7 +187,7 @@ function publish() {
 
 // ① 폰 센서
 function onOrient(e) {
-  if (!sensorActive) return;
+  if (!sensorActive || document.hidden) return;
   // iOS는 나침반 방향, 그 외에는 alpha의 상대 회전 사용. 한 보정 중에는 소스를 바꾸지 않습니다.
   if (!headingSource) {
     if (Number.isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) headingSource = 'webkitCompassHeading';
@@ -164,7 +198,7 @@ function onOrient(e) {
   if (!Number.isFinite(rawHeading) || (headingSource === 'webkitCompassHeading' && rawHeading < 0)) return;
   alpha = normalizeHeading(rawHeading);
   beta = Number.isFinite(e.beta) ? e.beta : 0; gamma = Number.isFinite(e.gamma) ? e.gamma : 0;
-  $('aV').textContent = alpha.toFixed(1) + '° (' + headingSource + ')';
+  if (lastOrientation !== null && Date.now() - lastOrientation >= 5000) opened = null;
   const now = performance.now();
   if (closedHeading === null) {
     if (calibrationStart === null) calibrationStart = now;
@@ -180,6 +214,7 @@ function onOrient(e) {
       return;
     }
     closedHeading = normalizeHeading(Math.atan2(sumSin, sumCos) * 180 / Math.PI);
+    $('guide').textContent = '닫힌 위치가 달라지면 다시 보정하세요.';
     $('sState').textContent = '보정 완료 ✔'; $('sState').className = 'val ok';
   }
   // 359° → 1°도 2°로 계산. 양쪽 여닫이 방향 모두 양의 각도로 표시합니다.
@@ -190,7 +225,9 @@ function onOrient(e) {
 $('sensorBtn').addEventListener('click', async () => {
   if (!connect()) return;
   try {
-    stopSensor(); stopAuto(); windowAngle = null;
+    stopSensor();
+    $('sensorBtn').disabled = true;
+    state('권한 확인 중');
     $('angleV').textContent = '–';
     if (typeof DeviceOrientationEvent === 'undefined') throw new Error('방향 센서를 지원하지 않습니다');
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -199,28 +236,14 @@ $('sensorBtn').addEventListener('click', async () => {
     }
     headingSource = null; calibrationStart = null; closedHeading = null; sumSin = sumCos = 0;
     sensorActive = true;
+    startedAt = Date.now();
+    $('stopBtn').hidden = false;
+    $('sensorBtn').textContent = '다시 보정';
+    keepScreen();
     addEventListener('deviceorientation', onOrient);
     $('sState').textContent = '센서 대기: 닫힌 방향으로 2초 유지'; $('sState').className = 'val';
-  } catch (err) { $('sState').textContent = '오류: ' + err.message; $('sState').className = 'val err'; }
-});
-
-// ② 슬라이더 / 자동
-$('sl').addEventListener('input', () => {
-  stopSensor(); stopAuto(); if (!connect()) return;
-  windowAngle = +$('sl').value; showAngle();
-  $('sState').textContent = '슬라이더 모드'; $('sState').className = 'val';
-});
-$('autoBtn').addEventListener('click', () => {
-  if (autoTimer) { stopAuto(); return; }
-  if (!connect()) return;
-  stopSensor(); $('sState').textContent = '자동 테스트 모드'; $('sState').className = 'val';
-  $('autoBtn').textContent = '자동 끄기';
-  const t0 = Date.now();
-  autoTimer = setInterval(() => {
-    const p = (Date.now() - t0) / 10000 * Math.PI * 2;
-    windowAngle = +(90 + 90 * Math.sin(p)).toFixed(1);
-    showAngle();
-  }, 50);
+  } catch (err) { state('오류 · ' + err.message, 'err'); }
+  finally { $('sensorBtn').disabled = false; }
 });
 </script>
 </body>

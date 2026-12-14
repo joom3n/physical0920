@@ -6,7 +6,7 @@ import vm from 'node:vm';
 function loadPage(name) {
   const html = readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
   const elements = new Map();
-  for (const match of html.matchAll(/<(?:input|button|span|div)[^>]*\bid="([^"]+)"[^>]*>/g)) {
+  for (const match of html.matchAll(/<(?:input|button|span|div|details)[^>]*\bid="([^"]+)"[^>]*>/g)) {
     const tag = match[0];
     elements.set(match[1], {
       value: tag.match(/\bvalue="([^"]*)"/)?.[1] ?? '',
@@ -16,7 +16,7 @@ function loadPage(name) {
   }
   const connections = [], intervals = [], storage = new Map(), alerts = [];
   const context = vm.createContext({
-    document: { getElementById: id => { assert.ok(elements.has(id), id); return elements.get(id); } },
+    document: { addEventListener() {}, getElementById: id => { assert.ok(elements.has(id), id); return elements.get(id); } },
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     mqtt: { connect(broker, options) {
       const client = { broker, options, connected: false, handlers: {}, messages: [],
@@ -57,7 +57,7 @@ for (const name of ['phone-publish.html', 'twin-control.html']) {
     // Editing ID while connected must not silently change the publishing topic.
     elements.get('idInput').value = '9999';
     if (name.startsWith('phone')) {
-      elements.get('sl').value = '80'; page.input('sl');
+      vm.runInContext('sensorActive=true; closedHeading=350; onOrient({alpha:70})',page.context);
       page.intervals[0].callback();
     } else {
       page.click('openBtn');
@@ -106,4 +106,21 @@ test('phone publisher stops repeating the last angle when orientation events sto
   now+=5000; p.intervals[0].callback();assert.equal(client.messages.length,1);
   vm.runInContext('onOrient({alpha:34})',p.context);
   p.intervals[0].callback(); assert.equal(client.messages.at(-1).payload.windowAngle,34);
+});
+
+test('phone stops on request and never publishes a stale angle on reconnect',()=>{
+  const p=loadPage('phone-publish.html');
+  p.click('connectBtn');
+  const c=p.connections[0];
+  let now=1000; p.context.Date={now:()=>now};
+  const send=p.intervals[0].callback;
+  vm.runInContext('sensorActive=true; closedHeading=359; onOrient({alpha:1})',p.context);
+  send(); c.connected=true; now+=5000; send();
+  assert.equal(c.messages.length,0);
+  assert.equal(p.elements.get('angleV').textContent,'–');
+  vm.runInContext('onOrient({alpha:1})',p.context); send();
+  assert.equal(c.messages[0].payload.windowAngle,2);
+  p.click('stopBtn'); send();
+  assert.equal(c.messages.length,1);
+  assert.equal(p.elements.has('sl'),false);
 });
