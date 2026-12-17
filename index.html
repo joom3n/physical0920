@@ -215,11 +215,11 @@ themeButton.onclick = () => {
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js"></script>
 
 <script type="module">
-import { Journal, intervals, points, stats, metrics } from './twin-journal.mjs';
+import { Journal, intervals, points, stats, metrics } from './twin-journal.mjs?v=init1';
 import { mountReport } from './twin-report.mjs';
 import { mountOutdoor, adaptAdvice } from './twin-outdoor.mjs';
 import { mountFan } from './twin-fan.mjs?v=2';
-import { createEnvironmentPanel, VentilationAdvisor } from './twin-environment.mjs';
+import { createEnvironmentPanel, VentilationAdvisor } from './twin-environment.mjs?v=init1';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -369,11 +369,12 @@ function drawHistory(){
   const samples=points(data.air,key,now-limit,now),summary=stats(samples,now);
   const current=data.air.at(-1);
   const fresh=(시뮬?!demoPaused:subscribed) && current?.[key]!=null && current.until>now;
+  const estimates=(key==='eco2'||key==='tvoc') && data.air.some(r=>r.provisional && r.t>=now-limit && r.t<=now);
   const delta=fresh?summary?.change:null;
   const elapsed=summary?.elapsed;
   const deltaTime=elapsed>=60000?Math.floor(elapsed/60000)+'분':Math.floor(elapsed/1000)+'초';
   const arrow=delta>0?'↑':delta<0?'↓':'→';
-  write('trendStats',summary?'최저 '+summary.min+'　평균 '+summary.mean+'　최고 '+summary.max+
+  write('trendStats',summary?(estimates?'안정화 값 포함 · ':'')+'최저 '+summary.min+'　평균 '+summary.mean+'　최고 '+summary.max+
     (delta==null?'':'　'+deltaTime+' '+arrow+' '+Math.abs(delta)+(key==='humidity'?'%p':suffix)):'기록 대기');
   // 실측 초기에는 기록된 길이에 맞춰 축을 늘린다. 수신 중단 시간도 축에 포함한다.
   const age=samples.length?now-samples[0][0]:limit;
@@ -427,7 +428,7 @@ function drawHistory(){
   const width=ctx.measureText(label).width+18,left=Math.min(w-width,Math.max(38,x(t)-width/2)),top=Math.max(advisor.marks.some(m=>m.time>=now-span && Math.abs(x(m.time)-x(t))<90)?30:0,y(v)-32);
   ctx.fillStyle='#2069cb';ctx.beginPath();ctx.roundRect(left,top,width,23,8);ctx.fill();
   ctx.fillStyle='white';ctx.fillText(label,left+width/2,top+16);
-  chart.setAttribute('aria-label',name+' '+label+' · '+hhmm(t));
+  chart.setAttribute('aria-label',name+' '+label+' · '+hhmm(t)+(estimates?' · 초기 안정화 값 포함':''));
 }
 function refreshPreview(){
   if(시뮬 && advisor.power && Date.now()-(demoLog.data.fan.at(-1)?.t??0)>=10000)demoLog.fan(advisor.power);
@@ -487,7 +488,7 @@ function updateAdvice(){
       tip.detail='센서 수신이 끊겼어요. 새 측정값을 기다리고 있어요.';
     } else if(label==='예열 중'||label==='초기 안정화 중'){
       tip.title='센서가 준비 중이에요';
-      tip.detail='안정화가 끝나면 환기 여부를 안내할게요.';
+      tip.detail='온습도와 공기질 측정값을 기다리고 있어요.';
     }
   }
   const finished=s?.end!=null,running=tip.power==='on' && s;
@@ -496,7 +497,7 @@ function updateAdvice(){
   const change=a&&b ? b.eco2-a.eco2:null;
   $('advice').dataset.tone=tip.tone;
   write('adviceTitle',prefix+tip.title);
-  write('adviceText',tip.detail);
+  write('adviceText',(advisor.current(now)?.provisional?'초기 안정화 중이라 참고용이에요. ':'')+tip.detail);
   write('delta',running?duration(now-s.start)+(s.observed?' 관측':' 경과'):
     change!==null?'추정 CO₂ '+(change>0?'+':'')+change+' ppm':finished?'최근 기록':'');
   if (!$('comparison').open) return;

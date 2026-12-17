@@ -107,3 +107,20 @@ test('environment panel rejects duplicate frames before they can change advice',
   assert.equal(a.current(10000).aqi,1);
   panel.disconnected();assert.equal(a.current(10000),null);
 });
+
+test('initializing advice requires fresh, plausible data and resets on normal operation',()=>{
+  const a=new VentilationAdvisor();
+  const init={ens_status:'initializing',air_valid:false};
+  a.sample(frame(4,init),0);
+  assert.equal(a.advice(0,false).tone,'warn');
+  assert.equal(a.current(0).provisional,true);
+  assert.equal(a.advice(5000,false).tone,'wait');
+  for(const bad of [{eco2:null},{tvoc:-1},{aqi:0},{climate_age_ms:5000},{aht_status:'error'}]){
+    a.sample(frame(4,{...init,...bad}),6000);
+    assert.equal(a.advice(6000,false).tone,'wait');
+  }
+  for(let t=7000;t<=307000;t+=1000)a.sample(frame(3,init),t);
+  assert.equal(a.advice(307000,false).tone,'watch');
+  a.sample(frame(3),308000);
+  assert.equal(a.advice(308000,false).tone,'monitor');
+});

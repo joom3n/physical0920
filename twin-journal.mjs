@@ -1,4 +1,4 @@
-import {environmentView} from './twin-environment.mjs';
+import {environmentView} from './twin-environment.mjs?v=init1';
 
 const HOUR=3600000;
 export const metrics={
@@ -96,7 +96,10 @@ export class Journal {
     const v=d && environmentView(d,t,t);
     const valid=v && v.tone!=='pending';
     if(!v && this.data.air.at(-1)?.until==null)return;
-    this.push({kind:'air',t,eco2:valid?d.eco2:null,tvoc:valid?d.tvoc:null,aqi:valid?d.aqi:null,
+    // 초기 안정화 값은 그래프에서만 사용하고 환기 기록의 AQI 집계에서는 제외한다.
+    const plot=valid || v?.provisional;
+    this.push({kind:'air',t,provisional:!!v?.provisional,
+      eco2:plot?d.eco2:null,tvoc:plot?d.tvoc:null,aqi:valid?d.aqi:null,
       temperature:v && v.temperature!=='—'?d.temperature:null,
       humidity:v && v.humidity!=='—'?d.humidity:null,
       until:v ? t+Math.max(0,5000-(d.climate_age_ms||0)):t});

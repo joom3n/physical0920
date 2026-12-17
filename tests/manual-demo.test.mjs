@@ -97,3 +97,20 @@ test('demo air responds to window, fan and both, with bounded jitter and no real
   assert.equal(tick(5).eco2,620);
   assert.equal(s.live.length,0);
 });
+
+test('live initializing MQTT samples feed the chart and advice without changing the sensor label',t=>{
+  const session=start(t),{$,send,liveAdvisor}=session;
+  send(1,435,{ens_status:'initializing',air_valid:false,aqi:1,tvoc:40});
+  assert.equal($('airState').textContent,'초기 안정화 중');
+  assert.equal(session.live[0].eco2,435);
+  assert.equal(session.live[0].tvoc,40);
+  assert.equal(liveAdvisor.advice(Date.now(),false).tone,'good');
+  t.mock.timers.tick(1000);
+  send(2,900,{ens_status:'initializing',air_valid:false,aqi:4});
+  assert.equal(liveAdvisor.advice(Date.now(),false).tone,'warn');
+  t.mock.timers.tick(5000);
+  assert.equal(liveAdvisor.advice(Date.now(),false).tone,'wait');
+  send(3,600);
+  assert.equal(session.live.at(-1).provisional,false);
+  assert.equal($('airState').textContent,'좋음');
+});

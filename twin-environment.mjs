@@ -19,6 +19,7 @@ export function environmentView(d, now, received) {
     && inRange(d.eco2,400,65535) && inRange(d.tvoc,0,65535);
   const valid = climate && gas && d.air_valid === true && d.ens_status === 'normal';
   return {
+    provisional: climate && gas && d.ens_status === 'initializing',
     temperature: climate ? d.temperature.toFixed(1) : '—',
     humidity: climate ? d.humidity.toFixed(1) : '—',
     aqi: gas ? d.aqi : '—', eco2: gas ? d.eco2 : '—', tvoc: gas ? d.tvoc : '—',
@@ -96,14 +97,14 @@ export class VentilationAdvisor {
   sample(d, now) {
     const previous = this.reading;
     const view = d && environmentView(d,now,now);
-    if (!view || view.tone === 'pending') {
+    if (!view || (view.tone === 'pending' && !view.provisional)) {
       this.reading = this.goodSince = this.watchSince = null;
       return;
     }
-    if (!this.current(now) || previous.session_id !== d.session_id) {
+    if (!this.current(now) || previous.session_id !== d.session_id || previous.provisional !== view.provisional) {
       this.goodSince = this.watchSince = null;
     }
-    this.reading = {aqi:d.aqi, eco2:d.eco2, tvoc:d.tvoc, time:now, session_id:d.session_id,
+    this.reading = {provisional:view.provisional, aqi:d.aqi, eco2:d.eco2, tvoc:d.tvoc, time:now, session_id:d.session_id,
       until:now+Math.min(AIR_TTL,CLIMATE_TTL-d.climate_age_ms)};
     this.watchSince = d.aqi===3 ? this.watchSince ?? now : null;
     this.goodSince = d.aqi<=2 ? this.goodSince ?? now : null;
@@ -127,7 +128,7 @@ export class VentilationAdvisor {
     if (power===before) return;
     if (power==='on') {
       this.goodSince=this.current(now)?.aqi<=2 ? now : null;
-      this.session={start:now,initial:before==='off'?this.current(now):null,
+      this.session={start:now,initial:before==='off' && !this.current(now)?.provisional?this.current(now):null,
         observed:before!=='off',end:null,final:null};
       if (before==='off') this.marks.push({time:now,start:true});
     } else if (this.session && this.session.end===null) {
@@ -142,7 +143,7 @@ export class VentilationAdvisor {
 
   afterStart(now) {
     const sample=this.current(now);
-    return this.session && sample && sample.time>this.session.start ? sample : null;
+    return this.session && sample && !sample.provisional && sample.time>this.session.start ? sample : null;
   }
 
   advice(now,windowOpen,demo=false) {

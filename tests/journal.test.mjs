@@ -25,10 +25,10 @@ test('outdoor estimates never override indoor expiry or the five-minute wait',()
   assert.match(adaptAdvice(warn,true,dust(90,130)).detail,/닫고/);
   assert.match(adaptAdvice(warn,false,null).detail,/먼저 확인/);
 });
-test('valid temperature and humidity remain available while gas stabilizes',()=>{
+test('ordinary warmup keeps climate but leaves a gap in gas readings',()=>{
   const log=new Journal();
   log.air(air(),1000);
-  log.air({...air(),ens_status:'initializing',air_valid:false},2000);
+  log.air({...air(),ens_status:'warmup',air_valid:false},2000);
   log.air(air(570),3000);
   for(const key of ['temperature','humidity'])assert.equal(points(log.data.air,key,0,3000).length,3);
   for(const key of ['eco2','tvoc']){
@@ -70,4 +70,14 @@ test('midnight clips intervals and starts with no invented baseline',()=>{
   const result=intervals([{t:start-1500,active:true},{t:start+2000,active:false}],start,start+5000,5000);
   assert.equal(result[0].end-result[0].start,2000);
   assert.equal(result[0].observed,true);
+});
+
+test('initializing gas readings appear on the graph but stay out of confirmed AQI reports',()=>{
+  const log=new Journal();
+  log.air({...air(650),aqi:4,ens_status:'initializing',air_valid:false},1000);
+  const row=log.data.air[0];
+  assert.equal(row.provisional,true);
+  assert.equal(row.aqi,null);
+  assert.equal(points(log.data.air,'eco2',0,1000)[0][1],650);
+  assert.equal(points(log.data.air,'tvoc',0,1000)[0][1],air().tvoc);
 });
